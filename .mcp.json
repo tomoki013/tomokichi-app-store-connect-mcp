@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "appstore-connect-mcp": {
+      "command": "mise",
+      "args": ["-C", "/Users/tomokichi/dev/projects/appstore-connect-mcp", "run", "dev"]
+    }
+  }
+}

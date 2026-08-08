@@ -1,0 +1,9 @@
+node_modules/
+dist/
+*.p8
+.env
+.env.*
+!.env.example
+credentials.*
+secrets.*
+.DS_Store

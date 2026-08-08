@@ -1,0 +1,31 @@
+import { execFile as execFileCb } from "node:child_process";
+import { promisify } from "node:util";
+
+const execFile = promisify(execFileCb);
+
+function escapeForAppleScriptString(text: string): string {
+  return text.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+}
+
+/**
+ * Shows a native macOS confirmation dialog via osascript and returns true only
+ * if the user explicitly clicks the affirmative button. Any other outcome —
+ * clicking Cancel, closing the dialog, or an osascript failure — resolves to
+ * false so that callers fail safe (no App Store Connect write is performed).
+ */
+export async function confirmDestructiveAction(
+  message: string,
+  confirmLabel = "Submit"
+): Promise<boolean> {
+  const safeMessage = escapeForAppleScriptString(message);
+  const safeConfirmLabel = escapeForAppleScriptString(confirmLabel);
+  const script = `display dialog "${safeMessage}" buttons {"Cancel", "${safeConfirmLabel}"} default button "Cancel" cancel button "Cancel" with title "appstore-connect-mcp" with icon caution`;
+
+  try {
+    const { stdout } = await execFile("osascript", ["-e", script]);
+    return stdout.includes(`button returned:${confirmLabel}`);
+  } catch {
+    // User clicked Cancel/closed the dialog, or osascript is unavailable.
+    return false;
+  }
+}

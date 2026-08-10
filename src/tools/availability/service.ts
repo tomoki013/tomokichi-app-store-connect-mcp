@@ -84,6 +84,7 @@ export interface AvailabilityDiffEntry {
 export interface AvailabilityUpdatePreview {
   dryRun: true;
   action: "asc_availability_update";
+  note: string;
   changes: AvailabilityDiffEntry[];
 }
 
@@ -123,7 +124,15 @@ export async function ascAvailabilityUpdate(
     for (const t of currentEnabled) {
       if (!targetSet.has(t)) changes.push({ territoryId: t, action: "disable" });
     }
-    return { dryRun: true, action: "asc_availability_update", changes };
+    return {
+      dryRun: true,
+      action: "asc_availability_update",
+      note:
+        "territoryId values are plain ISO territory codes (e.g. \"JPN\", \"USA\"), not opaque resource ids. " +
+        "This only changes which countries the app is distributed in — it does not touch pricing " +
+        "(see asc_pricing_get / asc_pricing_set_free for that).",
+      changes,
+    };
   }
 
   await asc.post("/v2/appAvailabilities", {

@@ -236,3 +236,60 @@ export async function ascScreenshotUpload(
 export async function ascScreenshotDelete(screenshotId: string): Promise<void> {
   await asc.delete(`/v1/appScreenshots/${screenshotId}`);
 }
+
+export interface ScreenshotReplaceFileResult {
+  filePath: string;
+  ok: boolean;
+  result?: ScreenshotUploadResult;
+  error?: string;
+}
+
+export interface ScreenshotSetReplaceResult {
+  screenshotDisplayType: ScreenshotDisplayType;
+  deleted: number;
+  uploaded: ScreenshotReplaceFileResult[];
+}
+
+/**
+ * Replaces every screenshot in one locale/display-type set: deletes all
+ * existing screenshots in the set (if any), then uploads the given files in
+ * order. Built entirely on the already-verified ascScreenshotUpload /
+ * ascScreenshotDelete primitives — no separate "reorder" endpoint is used,
+ * since App Store Connect displays screenshots in upload order, so
+ * delete-then-upload-in-order already produces the desired display order
+ * without depending on an unverified relationship-reorder call.
+ *
+ * Continues past a single file's upload failure rather than aborting the
+ * whole batch, so a bad file among 12 doesn't undo the other 11 — check
+ * `uploaded[].ok` on the result.
+ */
+export async function ascScreenshotSetReplace(
+  appIdentifier: string,
+  versionString: string,
+  locale: string,
+  screenshotDisplayType: ScreenshotDisplayType,
+  filePaths: string[]
+): Promise<ScreenshotSetReplaceResult> {
+  const sets = await ascScreenshotSetsList(appIdentifier, versionString, locale);
+  const existing = sets.find((s) => s.screenshotDisplayType === screenshotDisplayType);
+
+  let deleted = 0;
+  if (existing) {
+    for (const screenshot of existing.screenshots) {
+      await ascScreenshotDelete(screenshot.id);
+      deleted++;
+    }
+  }
+
+  const uploaded: ScreenshotReplaceFileResult[] = [];
+  for (const filePath of filePaths) {
+    try {
+      const result = await ascScreenshotUpload(appIdentifier, versionString, locale, screenshotDisplayType, filePath);
+      uploaded.push({ filePath, ok: true, result });
+    } catch (err) {
+      uploaded.push({ filePath, ok: false, error: err instanceof Error ? err.message : "Unknown error" });
+    }
+  }
+
+  return { screenshotDisplayType, deleted, uploaded };
+}

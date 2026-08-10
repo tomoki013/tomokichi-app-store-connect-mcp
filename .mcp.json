@@ -1,7 +1,7 @@
 {
   "mcpServers": {
     "appstore-connect-mcp": {
-      "command": "mise",
+      "command": "/opt/homebrew/bin/mise",
       "args": ["-C", "/Users/tomokichi/dev/projects/appstore-connect-mcp", "run", "dev"]
     }
   }

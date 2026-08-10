@@ -234,7 +234,11 @@ export async function ascReleasePreflight(
         );
         const value = build.data.attributes.usesNonExemptEncryption;
         if (value === undefined) {
-          return { name: "exportCompliance", status: "manual_required", message: "Not set on the build yet." };
+          return {
+            name: "exportCompliance",
+            status: "manual_required",
+            message: "Not set on the build yet. Use asc_build_export_compliance_update to set it directly.",
+          };
         }
         return { name: "exportCompliance", status: "pass", message: `usesNonExemptEncryption: ${value}` };
       } catch {

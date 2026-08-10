@@ -77,7 +77,10 @@ export const asc = {
   get: <T = unknown>(path: string): Promise<T> => request<T>("GET", path),
   post: <T = unknown>(path: string, body: unknown): Promise<T> => request<T>("POST", path, body),
   patch: <T = unknown>(path: string, body: unknown): Promise<T> => request<T>("PATCH", path, body),
-  delete: (path: string): Promise<void> => request<void>("DELETE", path).then(() => undefined),
+  // `body` is optional because most DELETEs target a resource by path alone,
+  // but relationship-linkage removals (e.g. DELETE .../relationships/betaTesters)
+  // require a JSON:API body identifying which linked member(s) to remove.
+  delete: (path: string, body?: unknown): Promise<void> => request<void>("DELETE", path, body).then(() => undefined),
 };
 
 /** Exposed only for unit tests exercising request construction/error parsing. */

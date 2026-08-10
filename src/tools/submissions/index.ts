@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { toolError, toolJson } from "../../utils/mcpResult.js";
-import { ascSubmissionStatus, ascSubmitForReview } from "./service.js";
+import { ascSubmissionStatus, ascSubmitForReview, ascReviewSubmissionCancel } from "./service.js";
 
 export function registerSubmissionTools(server: McpServer): void {
   server.registerTool(
@@ -38,6 +38,25 @@ export function registerSubmissionTools(server: McpServer): void {
     async ({ appId, version }) => {
       try {
         return toolJson(await ascSubmitForReview(appId, version));
+      } catch (err) {
+        return toolError(err);
+      }
+    }
+  );
+
+  server.registerTool(
+    "asc_review_submission_cancel",
+    {
+      title: "[Write] Withdraw an App Review submission",
+      description:
+        "Write. Cancels the app's currently open review submission (state READY_FOR_REVIEW, WAITING_FOR_REVIEW, IN_REVIEW, or UNRESOLVED_ISSUES) via the ReviewSubmission API's `canceled` transition — the inverse of asc_submit_for_review. Fully reversible: the app can simply be re-submitted afterward with asc_submit_for_review. Returns canceled:false with a reason if there's no open submission to cancel.",
+      inputSchema: {
+        appId: z.string().describe("Bundle id, app name, or App Store Connect app id"),
+      },
+    },
+    async ({ appId }) => {
+      try {
+        return toolJson(await ascReviewSubmissionCancel(appId));
       } catch (err) {
         return toolError(err);
       }

@@ -35,6 +35,7 @@ export interface AppleBuildAttributes {
   uploadedDate: string;
   processingState: string;
   expired: boolean;
+  usesNonExemptEncryption?: boolean;
 }
 
 export interface BuildSummary {
@@ -43,6 +44,7 @@ export interface BuildSummary {
   uploadedDate: string;
   processingState: string;
   expired: boolean;
+  usesNonExemptEncryption?: boolean;
 }
 
 // -- App Store Versions -------------------------------------------------------
@@ -118,6 +120,60 @@ export interface BetaBuildLocalizationSummary {
   id: string;
   locale: string;
   whatsNew?: string;
+}
+
+export interface AppleBetaTesterAttributes {
+  email?: string;
+  firstName?: string;
+  lastName?: string;
+  inviteType?: string;
+  state?: string;
+}
+
+export interface BetaTesterSummary {
+  id: string;
+  email?: string;
+  firstName?: string;
+  lastName?: string;
+  inviteType?: string;
+  state?: string;
+}
+
+// -- In-App Purchases ---------------------------------------------------------
+
+export type InAppPurchaseType = "CONSUMABLE" | "NON_CONSUMABLE" | "NON_RENEWING_SUBSCRIPTION";
+
+export interface AppleInAppPurchaseAttributes {
+  name?: string;
+  productId?: string;
+  inAppPurchaseType?: InAppPurchaseType;
+  state?: string;
+  familySharable?: boolean;
+  reviewNote?: string | null;
+}
+
+export interface InAppPurchaseSummary {
+  id: string;
+  name?: string;
+  productId?: string;
+  inAppPurchaseType?: InAppPurchaseType;
+  state?: string;
+  familySharable?: boolean;
+}
+
+export interface AppleInAppPurchaseLocalizationAttributes {
+  name?: string;
+  locale?: string;
+  description?: string;
+  state?: string;
+}
+
+export interface InAppPurchaseLocalizationSummary {
+  id: string;
+  name?: string;
+  locale?: string;
+  description?: string;
+  state?: string;
 }
 
 // -- Submissions ------------------------------------------------------------

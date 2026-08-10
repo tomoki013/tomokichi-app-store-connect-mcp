@@ -5,6 +5,7 @@ import {
   ascScreenshotSetsList,
   ascScreenshotUpload,
   ascScreenshotDelete,
+  ascScreenshotSetReplace,
   type ScreenshotDisplayType,
 } from "./service.js";
 
@@ -115,6 +116,34 @@ export function registerScreenshotTools(server: McpServer): void {
       try {
         await ascScreenshotDelete(screenshotId);
         return toolJson({ deleted: true, screenshotId });
+      } catch (err) {
+        return toolError(err);
+      }
+    }
+  );
+
+  server.registerTool(
+    "asc_screenshot_set_replace",
+    {
+      title: "[Destructive/Release] Replace all screenshots in a set",
+      description:
+        "DESTRUCTIVE. Deletes every existing screenshot in a locale/display-type set, then uploads the given files in order (App Store Connect displays them in upload order, so the array order is the display order). Use this instead of manually deleting and re-uploading one at a time. Continues past a single failed file rather than aborting the whole batch — check each entry's `ok` field in the result.",
+      inputSchema: {
+        appId: z.string().describe("Bundle id, app name, or App Store Connect app id"),
+        version: z.string().describe('App Store version string, e.g. "1.1"'),
+        locale: z.string().describe('Locale, e.g. "en-US"'),
+        screenshotDisplayType: z.enum(SCREENSHOT_DISPLAY_TYPES),
+        filePaths: z
+          .array(z.string())
+          .min(1)
+          .describe("Absolute local paths to the screenshot image files, in the desired display order"),
+      },
+    },
+    async ({ appId, version, locale, screenshotDisplayType, filePaths }) => {
+      try {
+        return toolJson(
+          await ascScreenshotSetReplace(appId, version, locale, screenshotDisplayType as ScreenshotDisplayType, filePaths)
+        );
       } catch (err) {
         return toolError(err);
       }

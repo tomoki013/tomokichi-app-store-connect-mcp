@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { toolError, toolJson } from "../../utils/mcpResult.js";
-import { ascBuildsList, ascBuildGet, ascBuildStatus } from "./service.js";
+import { ascBuildsList, ascBuildGet, ascBuildStatus, ascBuildExportComplianceUpdate } from "./service.js";
 import { ascBuildLatest } from "./latest.js";
 
 export function registerBuildTools(server: McpServer): void {
@@ -79,6 +79,29 @@ export function registerBuildTools(server: McpServer): void {
     async ({ appId, version, platform }) => {
       try {
         return toolJson(await ascBuildLatest(appId, version, platform));
+      } catch (err) {
+        return toolError(err);
+      }
+    }
+  );
+
+  server.registerTool(
+    "asc_build_export_compliance_update",
+    {
+      title: "[Write] Set a build's export compliance (encryption) declaration",
+      description:
+        "Write. Declares whether an already-uploaded build uses non-exempt encryption, directly via the App Store Connect API — resolves the MISSING_EXPORT_COMPLIANCE state reported by asc_beta_build_status / asc_release_preflight without rebuilding and re-uploading. Pass usesNonExemptEncryption:false for apps that don't use encryption beyond what Apple exempts (equivalent to Info.plist's ITSAppUsesNonExemptEncryption=false); pass true if the app does use non-exempt encryption (you are then responsible for any required export documentation).",
+      inputSchema: {
+        appId: z.string().describe("Bundle id, app name, or App Store Connect app id"),
+        buildId: z.string().describe("Build id or build/version number"),
+        usesNonExemptEncryption: z
+          .boolean()
+          .describe("Whether the build uses non-exempt encryption"),
+      },
+    },
+    async ({ appId, buildId, usesNonExemptEncryption }) => {
+      try {
+        return toolJson({ build: await ascBuildExportComplianceUpdate(appId, buildId, usesNonExemptEncryption) });
       } catch (err) {
         return toolError(err);
       }

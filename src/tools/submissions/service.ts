@@ -137,3 +137,52 @@ export async function ascSubmitForReview(
 
   return { submitted: true, preflightSummary };
 }
+
+// States in which a ReviewSubmission can still be withdrawn. Verified
+// against developer.apple.com/documentation/appstoreconnectapi/reviewsubmission
+// (ReviewSubmission.Attributes.state) — COMPLETE/COMPLETING/CANCELING are
+// excluded since there is nothing left to cancel (already done or already
+// canceling).
+const CANCELABLE_STATES = new Set(["READY_FOR_REVIEW", "WAITING_FOR_REVIEW", "IN_REVIEW", "UNRESOLVED_ISSUES"]);
+
+export interface ReviewSubmissionCancelResult {
+  canceled: boolean;
+  reason?: string;
+  reviewSubmissionId?: string;
+  previousState?: string;
+}
+
+/**
+ * Withdraws (cancels) the app's currently open ReviewSubmission, via
+ * PATCH /v1/reviewSubmissions/{id} { attributes: { canceled: true } } — the
+ * documented inverse of the `submitted: true` transition used by
+ * asc_submit_for_review (ReviewSubmissionUpdateRequest.Data.Attributes has a
+ * `canceled` boolean alongside `submitted`). Unlike submitting, canceling a
+ * submission is fully reversible (the app can simply be re-submitted), so
+ * this does not require the interactive confirmation dialog that
+ * asc_submit_for_review does.
+ */
+export async function ascReviewSubmissionCancel(appIdentifier: string): Promise<ReviewSubmissionCancelResult> {
+  const app = await resolveApp(appIdentifier);
+
+  const list = await asc.get<{ data: Array<AppleResource<ReviewSubmissionAttributes>> }>(
+    `/v1/apps/${app.id}/reviewSubmissions?limit=10`
+  );
+  const open = list.data.find((s) => CANCELABLE_STATES.has(s.attributes.state));
+  if (!open) {
+    return {
+      canceled: false,
+      reason: "No open review submission found to cancel (nothing in READY_FOR_REVIEW/WAITING_FOR_REVIEW/IN_REVIEW/UNRESOLVED_ISSUES).",
+    };
+  }
+
+  await asc.patch(`/v1/reviewSubmissions/${open.id}`, {
+    data: {
+      type: "reviewSubmissions",
+      id: open.id,
+      attributes: { canceled: true },
+    },
+  });
+
+  return { canceled: true, reviewSubmissionId: open.id, previousState: open.attributes.state };
+}

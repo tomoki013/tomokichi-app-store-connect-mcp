@@ -7,3 +7,4 @@ dist/
 credentials.*
 secrets.*
 .DS_Store
+CLAUDE.local.md

@@ -116,6 +116,31 @@ this server never does any of that) with this server's tools:
 - print/log/return secrets: private keys, JWTs, `Authorization` headers, or demo account
   passwords (`asc_review_get` never returns the password — only `demoAccountConfigured`)
 
+## Conventions
+
+- **Versioning (`MARKETING_VERSION` / App Store version, `x.y.z`)**:
+  - `x` — アプリの価値を変えるような大規模な変更・大きな新機能
+  - `y` — それ以外の機能追加・機能修正
+  - `z` — バグ修正のみ
+- **Copyright**: `<year> Tomokichi`（`<year>` はリリース年。`asc_release_preflight` /
+  `.appstore/appstore.yml` の `release.copyright` に対応）
+- **Support URL**: `https://<appName>.tmkch.io`（アプリごとの簡易サポートページ。問い合わせ導線
+  〔メール/フォーム〕とFAQがあれば十分。生きたページである必要あり）
+- **Marketing URL**: `https://tmkch.io`（アプリ個別ではなくポータル固定）
+- **Privacy Policy URL**: `https://<appName>.tmkch.io/privacy`
+- **Primary language**: 英語（`en-US`）。日本語（`ja`）ローカライズは常に必須
+- **Release type**: `AFTER_APPROVAL`（審査通過後に自動リリース。手動リリースにしたい特別な事情がない限り固定）
+- **Review contact (default)**: このリポジトリは公開のため実値は `CLAUDE.local.md`（gitignore対象）
+  に記載。`.appstore/appstore.yml` の
+  `review.contactFirstName/contactLastName/contactEmail/contactPhone` のデフォルト値として使う
+  （アプリごとに上書き可）
+- **IAP product ID naming**: `io.tmkch.<app>.<feature>`（例: `io.tmkch.myapp.removeads`）。
+  reference nameも同じ `<app>.<feature>` の単語をベースに命名する
+
+これらはアプリごとの `.appstore/appstore.yml` に明示的に設定するか、`asc_metadata_update` /
+`asc_app_info_localization_update` / `asc_review_update` / `asc_iap_create` 呼び出し時にこの規約を
+デフォルトとして適用する。
+
 ## SSOT config (optional)
 
 An app repo can define `.appstore/appstore.yml` plus per-locale text files

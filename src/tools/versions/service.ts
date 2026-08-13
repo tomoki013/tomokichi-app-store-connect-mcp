@@ -4,6 +4,7 @@ import { listVersions, resolveVersion } from "../../utils/resolveVersion.js";
 import { ascBuildGet } from "../builds/service.js";
 import { buildDryRunResult, type DryRunResult } from "../../utils/dryRun.js";
 import { AppStoreConnectError } from "../../asc/errors.js";
+import { assertValidVersion } from "../../utils/version.js";
 import type { AppleResource, AppleVersionAttributes, Platform, VersionSummary } from "../../asc/types.js";
 
 export { listVersions as ascVersionsList, resolveVersion as ascVersionGet };
@@ -37,6 +38,8 @@ export async function ascVersionCreate(
   fields: VersionCreateFields = {},
   dryRun = false
 ): Promise<VersionSummary | DryRunResult> {
+  assertValidVersion(versionString);
+
   if (dryRun) {
     return buildDryRunResult("asc_version_create", {}, { versionString, platform, ...fields });
   }
@@ -68,6 +71,10 @@ export async function ascVersionUpdate(
   fields: VersionUpdate,
   dryRun = false
 ): Promise<VersionSummary | DryRunResult> {
+  if (fields.versionString !== undefined) {
+    assertValidVersion(fields.versionString);
+  }
+
   const version = await resolveVersion(appIdentifier, currentVersionString);
 
   if (dryRun) {

@@ -1,5 +1,9 @@
 import { loadReleaseConfig, resolveReviewCredentials } from "../../config/ssotLoader.js";
+import { loadGlobalDefaults } from "../../config/globalDefaultsLoader.js";
+import { applyGlobalDefaults } from "../../config/mergeDefaults.js";
+import type { GlobalDefaults } from "../../config/globalDefaultsSchema.js";
 import { resolveVersion } from "../../utils/resolveVersion.js";
+import { isValidVersion } from "../../utils/version.js";
 import {
   ascAppInfoLocalizationsList,
   ascAppInfoLocalizationCreate,
@@ -11,6 +15,8 @@ import { ascAgeRatingGet, ascAgeRatingUpdate, type AgeRatingUpdate } from "../ag
 import { ascReviewGet, ascReviewUpdate } from "../review/service.js";
 import { ascPricingGet, ascPricingSetFree } from "../pricing/service.js";
 import { ascContentRightsGet, ascContentRightsUpdate, type ContentRightsDeclaration } from "../contentRights/service.js";
+import { ascVersionUpdate, type ReleaseType } from "../versions/service.js";
+import type { VersionSummary } from "../../asc/types.js";
 import { APP_PRIVACY_NUTRITION_LABELS } from "../../asc/unsupportedByPublicApi.js";
 
 export type SyncAction = "updated" | "unchanged" | "skipped" | "failed" | "manual_required";
@@ -28,6 +34,7 @@ export interface ReleaseSyncResult {
   version: string;
   dryRun: boolean;
   results: {
+    version: SyncItemResult[];
     appInfo: SyncItemResult[];
     metadata: SyncItemResult[];
     availability: SyncItemResult[];
@@ -60,11 +67,11 @@ function summarize(results: SyncItemResult[][]): Record<SyncAction, number> {
 async function syncAppInfoForLocale(
   appId: string,
   locale: string,
-  local: { name: string | undefined; subtitle: string | undefined },
+  local: { name: string | undefined; subtitle: string | undefined; privacyPolicyUrl: string | undefined },
   dryRun: boolean
 ): Promise<SyncItemResult[]> {
   const results: SyncItemResult[] = [];
-  const fieldsToCheck = (["name", "subtitle"] as const).filter((f) => local[f] !== undefined);
+  const fieldsToCheck = (["name", "subtitle", "privacyPolicyUrl"] as const).filter((f) => local[f] !== undefined);
   if (fieldsToCheck.length === 0) return results;
 
   let existing;
@@ -120,11 +127,13 @@ async function syncMetadataForLocale(
     keywords: string | undefined;
     promotionalText: string | undefined;
     whatsNew: string | undefined;
+    supportUrl: string | undefined;
+    marketingUrl: string | undefined;
   },
   dryRun: boolean
 ): Promise<SyncItemResult[]> {
   const results: SyncItemResult[] = [];
-  const fieldsToCheck = (["description", "keywords", "promotionalText", "whatsNew"] as const).filter(
+  const fieldsToCheck = (["description", "keywords", "promotionalText", "whatsNew", "supportUrl", "marketingUrl"] as const).filter(
     (f) => local[f] !== undefined
   );
   if (fieldsToCheck.length === 0) return results;
@@ -365,6 +374,65 @@ async function syncContentRights(
 }
 
 /**
+ * Syncs the App Store version's own attributes (copyright, releaseType,
+ * earliestReleaseDate) plus a format check on the version string itself.
+ * The format check never blocks the rest of the sync (an already-existing,
+ * loosely-formatted version is a pre-existing-data problem, not something
+ * this sync can safely rewrite) — it's surfaced so it isn't missed, and
+ * asc_release_preflight is what actually blocks submission on it.
+ */
+async function syncVersion(
+  appId: string,
+  versionString: string,
+  current: VersionSummary,
+  local: { copyright?: string; releaseType?: ReleaseType; earliestReleaseDate?: string },
+  dryRun: boolean
+): Promise<SyncItemResult[]> {
+  const results: SyncItemResult[] = [];
+
+  results.push(
+    isValidVersion(versionString)
+      ? { field: "version.format", action: "unchanged", message: "Major.Minor.Patch" }
+      : {
+          field: "version.format",
+          action: "failed",
+          message: `"${versionString}" is not in Major.Minor.Patch format (e.g. 1.0.0). Not auto-corrected — fix the source.`,
+        }
+  );
+
+  const fieldsToCheck = (["copyright", "releaseType", "earliestReleaseDate"] as const).filter(
+    (f) => local[f] !== undefined
+  );
+  if (fieldsToCheck.length === 0) return results;
+
+  const changed: Record<string, unknown> = {};
+  for (const field of fieldsToCheck) {
+    const localValue = local[field];
+    const remoteValue = current[field];
+    if (remoteValue === localValue) {
+      results.push({ field: `version.${field}`, action: "unchanged", local: localValue, remote: remoteValue });
+    } else {
+      changed[field] = localValue;
+      results.push({ field: `version.${field}`, action: dryRun ? "skipped" : "updated", local: localValue, remote: remoteValue });
+    }
+  }
+
+  if (Object.keys(changed).length === 0 || dryRun) return results;
+
+  try {
+    await ascVersionUpdate(appId, versionString, changed, false);
+  } catch (err) {
+    for (const r of results) {
+      if (r.action === "updated") {
+        r.action = "failed";
+        r.message = err instanceof Error ? err.message : "Unknown error";
+      }
+    }
+  }
+  return results;
+}
+
+/**
  * Syncs an app repo's `.appstore/` SSOT config to App Store Connect. Diffs
  * local vs remote first — fields that already match are never re-written.
  * Each category is independent: one category failing doesn't stop the
@@ -376,17 +444,38 @@ async function syncContentRights(
 export async function ascReleaseSync(
   projectRoot: string,
   version: string,
-  dryRun = false
+  dryRun = false,
+  /** Injectable for tests only — real callers always use the default file-backed loader. */
+  globalDefaults?: GlobalDefaults
 ): Promise<ReleaseSyncResult> {
-  const { config, locales } = await loadReleaseConfig(projectRoot);
+  const { config: appConfig, locales } = await loadReleaseConfig(projectRoot);
+  const defaults = globalDefaults ?? (await loadGlobalDefaults());
+  const config = applyGlobalDefaults(appConfig, defaults);
   const appId = config.app.bundleId;
 
-  await resolveVersion(appId, version); // fail fast with a clear error if the version doesn't exist yet
+  const currentVersion = await resolveVersion(appId, version); // fail fast with a clear error if the version doesn't exist yet
+
+  const versionResults = await syncVersion(
+    appId,
+    version,
+    currentVersion,
+    {
+      ...(config.release?.copyright !== undefined && { copyright: config.release.copyright }),
+      ...(config.release?.type !== undefined && { releaseType: config.release.type }),
+      ...(config.release?.earliestReleaseDate !== undefined && { earliestReleaseDate: config.release.earliestReleaseDate }),
+    },
+    dryRun
+  );
 
   const appInfoResults = (
     await Promise.all(
       Object.entries(locales).map(([locale, content]) =>
-        syncAppInfoForLocale(appId, locale, { name: content.name, subtitle: content.subtitle }, dryRun)
+        syncAppInfoForLocale(
+          appId,
+          locale,
+          { name: content.name, subtitle: content.subtitle, privacyPolicyUrl: config.metadata?.privacyPolicyUrl },
+          dryRun
+        )
       )
     )
   ).flat();
@@ -403,6 +492,8 @@ export async function ascReleaseSync(
             keywords: content.keywords,
             promotionalText: content.promotionalText,
             whatsNew: content.whatsNew,
+            supportUrl: config.metadata?.supportUrl,
+            marketingUrl: config.metadata?.marketingUrl,
           },
           dryRun
         )
@@ -445,6 +536,7 @@ export async function ascReleaseSync(
   ];
 
   const results = {
+    version: versionResults,
     appInfo: appInfoResults,
     metadata: metadataResults,
     availability: availabilityResults,

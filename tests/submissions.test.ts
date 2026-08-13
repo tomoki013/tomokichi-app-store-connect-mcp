@@ -14,7 +14,7 @@ test("ascSubmitForReview refuses to submit when preflight has a hard failure, wi
   };
 
   await withMockedAsc(buildHappyPathHandlers({ description: "" }), async () => {
-    const result = await ascSubmitForReview("io.tmkch.test", "1.0", neverConfirm);
+    const result = await ascSubmitForReview("io.tmkch.test", "1.0.0", neverConfirm);
     assert.equal(result.submitted, false);
     assert.match(result.reason ?? "", /Preflight failed/);
     assert.equal(confirmCalled, false, "must never even ask for confirmation on a preflight failure");
@@ -39,7 +39,7 @@ test("ascSubmitForReview does not submit when the user cancels the confirmation 
       },
     ],
     async () => {
-      const result = await ascSubmitForReview("io.tmkch.test", "1.0", async () => false);
+      const result = await ascSubmitForReview("io.tmkch.test", "1.0.0", async () => false);
       assert.equal(result.submitted, false);
       assert.match(result.reason ?? "", /cancelled/);
       assert.equal(postedSubmissionItem, false);
@@ -80,7 +80,7 @@ test("ascSubmitForReview submits via the ReviewSubmission API once preflight pas
       },
     ],
     async () => {
-      const result = await ascSubmitForReview("io.tmkch.test", "1.0", async () => true);
+      const result = await ascSubmitForReview("io.tmkch.test", "1.0.0", async () => true);
       assert.equal(result.submitted, true);
       assert.equal(createdReviewSubmission, true);
       assert.equal(addedItem, true);

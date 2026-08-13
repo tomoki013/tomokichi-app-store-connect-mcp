@@ -60,7 +60,7 @@ test("asc_release_sync reports unchanged when local matches remote exactly", asy
     { "en-US": { "description.txt": "Same description." } },
     async (projectRoot) => {
       await withMockedAsc(baseHandlers("Same description."), async () => {
-        const result = await ascReleaseSync(projectRoot, "1.0", false);
+        const result = await ascReleaseSync(projectRoot, "1.0", false, {});
         assert.equal(result.summary.updated, 0);
         assert.ok(result.summary.unchanged >= 1);
         const descResult = result.results.metadata.find((r) => r.field === "metadata.en-US.description");
@@ -77,7 +77,7 @@ test("asc_release_sync updates only the field that actually differs", async () =
     { "en-US": { "description.txt": "New local description." } },
     async (projectRoot) => {
       await withMockedAsc(baseHandlers("Old remote description."), async () => {
-        const result = await ascReleaseSync(projectRoot, "1.0", false);
+        const result = await ascReleaseSync(projectRoot, "1.0", false, {});
         const descResult = result.results.metadata.find((r) => r.field === "metadata.en-US.description");
         assert.equal(descResult?.action, "updated");
         assert.equal(result.summary.updated, 1);
@@ -99,7 +99,7 @@ test("asc_release_sync dryRun previews changes without applying them", async () 
         return undefined;
       });
       await withMockedAsc(handlers, async () => {
-        const result = await ascReleaseSync(projectRoot, "1.0", true);
+        const result = await ascReleaseSync(projectRoot, "1.0", true, {});
         assert.equal(result.dryRun, true);
         assert.equal(patchCalled, false);
       });
@@ -111,11 +111,83 @@ test("asc_release_sync always reports screenshots as skipped and appPrivacy as m
   clearAppCache();
   await withProjectRoot("app:\n  bundleId: io.tmkch.test\n", {}, async (projectRoot) => {
     await withMockedAsc(baseHandlers("n/a"), async () => {
-      const result = await ascReleaseSync(projectRoot, "1.0", false);
+      const result = await ascReleaseSync(projectRoot, "1.0", false, {});
       assert.equal(result.results.screenshots[0]?.action, "skipped");
       assert.equal(result.results.appPrivacy[0]?.action, "manual_required");
     });
   });
+});
+
+test("asc_release_sync fills in copyright from global defaults when the app config and App Store Connect are both empty", async () => {
+  clearAppCache();
+  let patchedCopyright: string | undefined;
+  await withProjectRoot("app:\n  bundleId: io.tmkch.test\n", {}, async (projectRoot) => {
+    const handlers = [
+      ...baseHandlers("n/a"),
+      (url: string, init: RequestInit | undefined) => {
+        if (url.endsWith("/v1/appStoreVersions/v1") && init?.method === "PATCH") {
+          patchedCopyright = JSON.parse(init.body as string).data.attributes.copyright;
+          return { status: 200, body: { data: { ...VERSION, attributes: { ...VERSION.attributes, copyright: patchedCopyright } } } };
+        }
+        return undefined;
+      },
+    ];
+    await withMockedAsc(handlers, async () => {
+      const result = await ascReleaseSync(projectRoot, "1.0", false, { metadata: { copyright: "2026 Tomokichi" } });
+      const copyrightResult = result.results.version.find((r) => r.field === "version.copyright");
+      assert.equal(copyrightResult?.action, "updated");
+      assert.equal(patchedCopyright, "2026 Tomokichi");
+    });
+  });
+});
+
+test("asc_release_sync does not re-write copyright when it already matches the global default", async () => {
+  clearAppCache();
+  let patchCalled = false;
+  await withProjectRoot("app:\n  bundleId: io.tmkch.test\n", {}, async (projectRoot) => {
+    const handlers = [
+      (url: string) =>
+        url.includes("/v1/apps?filter") ? { status: 200, body: { data: [APP] } } : undefined,
+      (url: string) =>
+        url.includes("/appStoreVersions?limit")
+          ? { status: 200, body: { data: [{ ...VERSION, attributes: { ...VERSION.attributes, copyright: "2026 Tomokichi" } }] } }
+          : undefined,
+      (url: string) => (url.includes("/v1/apps/111/appInfos") ? { status: 200, body: { data: [{ id: "info1" }] } } : undefined),
+      (url: string) =>
+        url.includes("/appInfos/info1/appInfoLocalizations") ? { status: 200, body: { data: [] } } : undefined,
+      (url: string) =>
+        url.includes(`/appStoreVersions/${VERSION.id}/appStoreVersionLocalizations`)
+          ? { status: 200, body: { data: [] } }
+          : undefined,
+      (url: string, init: RequestInit | undefined) => {
+        if (init?.method === "PATCH") patchCalled = true;
+        return undefined;
+      },
+    ];
+    await withMockedAsc(handlers, async () => {
+      const result = await ascReleaseSync(projectRoot, "1.0", false, { metadata: { copyright: "2026 Tomokichi" } });
+      const copyrightResult = result.results.version.find((r) => r.field === "version.copyright");
+      assert.equal(copyrightResult?.action, "unchanged");
+      assert.equal(patchCalled, false);
+    });
+  });
+});
+
+test("asc_release_sync reports version.format as failed for a non Major.Minor.Patch version string, without blocking other categories", async () => {
+  clearAppCache();
+  await withProjectRoot(
+    "app:\n  bundleId: io.tmkch.test\n",
+    { "en-US": { "description.txt": "Same description." } },
+    async (projectRoot) => {
+      await withMockedAsc(baseHandlers("Same description."), async () => {
+        const result = await ascReleaseSync(projectRoot, "1.0", false, {});
+        const formatResult = result.results.version.find((r) => r.field === "version.format");
+        assert.equal(formatResult?.action, "failed");
+        const descResult = result.results.metadata.find((r) => r.field === "metadata.en-US.description");
+        assert.equal(descResult?.action, "unchanged");
+      });
+    }
+  );
 });
 
 test("asc_release_sync isolates a category failure without aborting the whole sync", async () => {
@@ -133,7 +205,7 @@ test("asc_release_sync isolates a category failure without aborting the whole sy
             : undefined,
       ];
       await withMockedAsc(handlers, async () => {
-        const result = await ascReleaseSync(projectRoot, "1.0", false);
+        const result = await ascReleaseSync(projectRoot, "1.0", false, {});
         assert.equal(result.results.availability[0]?.action, "failed");
         // Metadata sync (unrelated category) still ran successfully despite availability failing.
         const descResult = result.results.metadata.find((r) => r.field === "metadata.en-US.description");

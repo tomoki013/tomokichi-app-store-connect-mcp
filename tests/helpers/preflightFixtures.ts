@@ -1,14 +1,27 @@
 import type { RouteHandler } from "./mockAsc.js";
 
 export const APP = { id: "111", attributes: { name: "TestApp", bundleId: "io.tmkch.test", sku: "sku", primaryLocale: "en-US" } };
-export const VERSION = { id: "v1", attributes: { versionString: "1.0", platform: "IOS", appStoreState: "PREPARE_FOR_SUBMISSION", createdDate: "2026-01-01" } };
+export const VERSION = { id: "v1", attributes: { versionString: "1.0.0", platform: "IOS", appStoreState: "PREPARE_FOR_SUBMISSION", createdDate: "2026-01-01" } };
 
 /** Full "everything ready" mock endpoint set for asc_release_preflight / asc_submit_for_review tests. */
-export function buildHappyPathHandlers(options: { description?: string; hasScreenshots?: boolean } = {}): RouteHandler[] {
+export function buildHappyPathHandlers(
+  options: { description?: string; hasScreenshots?: boolean; buildMarketingVersion?: string } = {}
+): RouteHandler[] {
   const description = options.description ?? "A great app.";
   const hasScreenshots = options.hasScreenshots ?? true;
+  const buildMarketingVersion = options.buildMarketingVersion ?? VERSION.attributes.versionString;
 
   return [
+    (url) =>
+      url.includes("/v1/builds/build1?include=preReleaseVersion")
+        ? {
+            status: 200,
+            body: {
+              data: { relationships: { preReleaseVersion: { data: { id: "prv1" } } } },
+              included: [{ type: "preReleaseVersions", id: "prv1", attributes: { version: buildMarketingVersion } }],
+            },
+          }
+        : undefined,
     (url) => (url.includes("/v1/apps?filter") ? { status: 200, body: { data: [APP] } } : undefined),
     (url) => (url.includes("/appStoreVersions?limit") ? { status: 200, body: { data: [VERSION] } } : undefined),
     (url) =>

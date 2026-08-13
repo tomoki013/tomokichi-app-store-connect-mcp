@@ -3,12 +3,16 @@ import { resolveApp } from "./resolveApp.js";
 import type { AppleListResponse, AppleVersionAttributes, VersionSummary } from "../asc/types.js";
 
 function toSummary(resource: { id: string; attributes: AppleVersionAttributes }): VersionSummary {
+  const a = resource.attributes;
   return {
     id: resource.id,
-    versionString: resource.attributes.versionString,
-    platform: resource.attributes.platform,
-    appStoreState: resource.attributes.appStoreState,
-    createdDate: resource.attributes.createdDate,
+    versionString: a.versionString,
+    platform: a.platform,
+    appStoreState: a.appStoreState,
+    createdDate: a.createdDate,
+    ...(a.copyright !== undefined && { copyright: a.copyright }),
+    ...(a.releaseType !== undefined && { releaseType: a.releaseType }),
+    ...(a.earliestReleaseDate !== undefined && { earliestReleaseDate: a.earliestReleaseDate }),
   };
 }
 

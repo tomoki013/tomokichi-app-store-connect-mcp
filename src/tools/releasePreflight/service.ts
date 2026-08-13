@@ -11,6 +11,7 @@ import { ascAvailabilityGet } from "../availability/service.js";
 import { ascContentRightsGet } from "../contentRights/service.js";
 import { ascSubmissionStatus } from "../submissions/service.js";
 import { APP_PRIVACY_NUTRITION_LABELS } from "../../asc/unsupportedByPublicApi.js";
+import { isValidVersion } from "../../utils/version.js";
 
 export type PreflightStatus = "pass" | "fail" | "warning" | "manual_required";
 
@@ -95,6 +96,46 @@ export async function ascReleasePreflight(
       const state = build.data.attributes.processingState;
       if (state === "VALID") return { name: "buildProcessing", status: "pass" };
       return { name: "buildProcessing", status: "fail", message: `Build processing state is ${state}, not VALID.` };
+    })
+  );
+
+  checks.push(
+    await check("versionFormat", async () => {
+      if (!isValidVersion(versionString)) {
+        return {
+          name: "versionFormat",
+          status: "fail",
+          message: `Version "${versionString}" is not in Major.Minor.Patch format (e.g. 1.0.0).`,
+        };
+      }
+      return { name: "versionFormat", status: "pass" };
+    })
+  );
+
+  checks.push(
+    await check("versionConsistency", async () => {
+      const buildRel = await asc.get<{ data?: { id: string } | null }>(
+        `/v1/appStoreVersions/${version.id}/relationships/build`
+      );
+      const buildId = buildRel.data?.id;
+      if (!buildId) {
+        return { name: "versionConsistency", status: "fail", message: "No build attached — cannot verify version consistency." };
+      }
+      const buildResp = await asc.get<{
+        data: { relationships?: { preReleaseVersion?: { data?: { id: string } | null } } };
+        included?: Array<{ type: string; id: string; attributes: { version: string } }>;
+      }>(`/v1/builds/${buildId}?include=preReleaseVersion`);
+      const preReleaseId = buildResp.data.relationships?.preReleaseVersion?.data?.id;
+      const preRelease = buildResp.included?.find((r) => r.type === "preReleaseVersions" && r.id === preReleaseId);
+      const buildVersion = preRelease?.attributes.version;
+      if (buildVersion && buildVersion !== version.versionString) {
+        return {
+          name: "versionConsistency",
+          status: "fail",
+          message: `VERSION_MISMATCH — App Store Connect version is "${version.versionString}" but the selected build's marketing version is "${buildVersion}".`,
+        };
+      }
+      return { name: "versionConsistency", status: "pass" };
     })
   );
 

@@ -22,6 +22,13 @@ export const ssotSchema = z.object({
       type: z.enum(["FREE"]).optional(),
     })
     .optional(),
+  metadata: z
+    .object({
+      supportUrl: z.string().optional(),
+      privacyPolicyUrl: z.string().optional(),
+      marketingUrl: z.string().optional(),
+    })
+    .optional(),
   availability: z
     .object({
       territories: z.array(z.string()).optional(),

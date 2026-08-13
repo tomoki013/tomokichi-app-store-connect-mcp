@@ -191,10 +191,32 @@ at a glance (see `CLAUDE.md` for the philosophy behind this).
 | `asc_pricing_set_free` | Write | Set the app to free (supports `dryRun`) |
 | `asc_content_rights_get` | Read | Get the content rights declaration |
 | `asc_content_rights_update` | Write | Update the content rights declaration (supports `dryRun`) |
+| `asc_iap_list` / `asc_iap_get` | Read | List / get in-app purchases (consumable, non-consumable, non-renewing) |
+| `asc_iap_create` | Write | Create an in-app purchase |
+| `asc_iap_localizations_list` | Read | List an in-app purchase's per-locale name/description |
+| `asc_iap_localization_create` / `_update` | Write | Add / update an in-app purchase locale |
+| `asc_iap_price_points_list` | Read | List Apple's fixed price tiers for an in-app purchase in one territory |
+| `asc_iap_pricing_get` | Read | Get an in-app purchase's pricing status |
+| `asc_iap_price_update` | Write | Set an in-app purchase's price (auto-equalized across territories) |
+| `asc_iap_review_screenshot_get` | Read | Get an in-app purchase's App Review-only screenshot |
+| `asc_iap_review_screenshot_upload` | Write | Upload/replace an in-app purchase's App Review-only screenshot |
+| `asc_subscription_groups_list` / `_get` | Read | List / get auto-renewable subscription groups |
+| `asc_subscription_group_create` | Write | Create a subscription group |
+| `asc_subscriptions_list` / `asc_subscription_get` | Read | List / get subscriptions within a group |
+| `asc_subscription_create` | Write | Create an auto-renewable subscription in a group |
+| `asc_subscription_group_localizations_list` | Read | List a subscription group's per-locale display name |
+| `asc_subscription_group_localization_create` | Write | Add a subscription group locale |
+| `asc_subscription_localizations_list` | Read | List a subscription's per-locale name/description |
+| `asc_subscription_localization_create` / `_update` | Write | Add / update a subscription locale |
+| `asc_subscription_price_points_list` | Read | List Apple's fixed price tiers for a subscription in one territory |
+| `asc_subscription_price_update` | Write | Set a subscription's price in one territory (**not** auto-equalized — call once per territory) |
+| `asc_subscription_review_screenshot_get` | Read | Get a subscription's App Review-only screenshot |
+| `asc_subscription_review_screenshot_upload` | Write | Upload/replace a subscription's App Review-only screenshot |
 | `asc_release_sync` | Write | Sync `.appstore/` SSOT config to App Store Connect, diff-based (supports `dryRun`) |
 | `asc_release_preflight` | Read | Comprehensive App Review readiness check |
 | `asc_submission_status` | Read | Get App Review status for a version |
 | `asc_submit_for_review` | **Destructive/Release** | Submit a version for App Review — runs preflight first, **always shows a native macOS confirmation dialog** |
+| `asc_review_submission_cancel` | Write | Withdraw the app's currently open review submission |
 
 There is intentionally no generic "call any App Store Connect endpoint" tool, and no tool that
 deletes apps or in-app purchases.
@@ -210,8 +232,18 @@ deletes apps or in-app purchases.
   none — see `src/tools/pricing/service.ts`).
 - **Export compliance** (`ITSAppUsesNonExemptEncryption`) is an Xcode/Info.plist-side setting;
   `asc_release_preflight` reports it when detectable on the uploaded build, but doesn't set it.
-- Apple Developer Program agreement acceptance, tax/banking info, and creating the app record for
-  the very first time all still require the App Store Connect web UI.
+- **Attaching a new (not-yet-reviewed) in-app purchase or subscription to a review submission**
+  has no public API — neither `ReviewSubmissionItem` nor `AppStoreVersion` exposes a relationship
+  to in-app purchases/subscriptions (verified against the API's schema). Select it manually in App
+  Store Connect on the version's page ("In-App Purchases and Subscriptions") before calling
+  `asc_submit_for_review` — otherwise Apple rejects the submission itself, typically with an HTTP
+  409 whose `errors` array names the unreviewed item (see `AppStoreConnectError.errors`, which
+  surfaces Apple's *entire* errors array, not just the first entry).
+- Apple Developer Program agreement acceptance (including the **Paid Apps Agreement**, required
+  before `asc_pricing_set_free`/paid IAP or subscription pricing will work), tax/banking info, and
+  creating the app record for the very first time all still require the App Store Connect web UI —
+  there is no public API to check agreement status, so a 409/422 on a pricing/availability write
+  that persists after retrying is worth checking there first.
 
 ### `asc_build_upload` / `asc_screenshot_upload` implementation notes
 
@@ -284,6 +316,43 @@ unsafe locale/filename is rejected before any read happens.
 Screenshots are not part of this format yet — upload them with `asc_screenshot_upload` directly.
 App Privacy is always reported as `manual_required` (no public API — see above).
 
+#### Global defaults (`~/.config/appstore-connect-mcp/defaults.yml`)
+
+Values that are the same across every app you ship — copyright, support/privacy/marketing URL,
+review contact, default release type — don't need to be repeated in every app's
+`.appstore/appstore.yml`. Put them once in an optional, non-repo, user-level file (same directory
+convention as the `.p8` key; override the path with `ASC_GLOBAL_DEFAULTS_PATH`):
+
+```yaml
+metadata:
+  copyright: "2026 Tomokichi"
+  supportUrl: "https://tmkch.io/support"
+  privacyPolicyUrl: "https://tmkch.io/privacy"
+
+review:
+  contactFirstName: "Tomoki"
+  contactEmail: "support@tmkch.io"
+
+release:
+  type: "AFTER_APPROVAL"
+```
+
+`asc_release_sync` layers this under each app's own `.appstore/appstore.yml` — an app-specific
+value always wins, an unset one falls back to the global default. App-specific-only fields (App
+Privacy, IAP, screenshots, age rating, pricing type, etc.) are never defaulted globally; see
+CLAUDE.md's "Global と App固有設定を分離する" for why. Missing the file entirely is fine — this
+layer is opt-in.
+
+#### Version format
+
+Marketing/App Store versions must be strict `Major.Minor.Patch` (`1.0.0`, not `1.0`, `v1.0.0`, or
+`1.0.0-beta`) — enforced by `src/utils/version.ts`. `asc_version_create`, `asc_version_update`
+(when changing `versionString`), and `asc_version_ensure` reject anything else outright; invalid
+versions are never auto-corrected, since silently rewriting one hides a real mismatch between the
+project, the build, and App Store Connect. `asc_release_preflight` additionally checks
+`versionFormat` and `versionConsistency` (the selected build's marketing version must match the
+App Store Connect version) before allowing submission.
+
 ### Release flow
 
 ```
@@ -352,17 +421,23 @@ src/
 ├── tools/
 │   ├── apps/ builds/ uploads/ testflight/ versions/ metadata/ screenshots/ submissions/
 │   ├── review/ ageRating/ appInfo/ availability/ pricing/ contentRights/ buildWait/
+│   ├── iap/ subscriptions/
 │   ├── releaseSync/ releasePreflight/
 │   └── each: service.ts (App Store Connect logic) + index.ts (MCP tool registration)
 ├── config/
 │   ├── ssotSchema.ts        # zod schema for .appstore/appstore.yml
-│   └── ssotLoader.ts          # reads/validates SSOT + locale files (path-confined)
+│   ├── ssotLoader.ts          # reads/validates SSOT + locale files (path-confined)
+│   ├── globalDefaultsSchema.ts  # zod schema for ~/.config/appstore-connect-mcp/defaults.yml
+│   ├── globalDefaultsLoader.ts   # loads the optional user-level defaults file
+│   └── mergeDefaults.ts           # layers app SSOT config over global defaults (app always wins)
+├── ci/buildProvider.ts     # BuildProvider interface only — no implementation (see CLAUDE.md)
 ├── security/confirm.ts     # osascript confirmation dialog (submit-for-review)
 └── utils/
     ├── resolveApp.ts, resolveVersion.ts, resolveAppInfo.ts   # id resolution + caching
     ├── mcpResult.ts                        # toolJson/toolError helpers
     ├── dryRun.ts                            # shared dryRun diff builder
     ├── fileUpload.ts                         # chunked uploadOperations PUT + MD5 checksum
+    ├── version.ts                            # strict Major.Minor.Patch validation + incrementVersion
     └── projectPath.ts                         # path-traversal guard for SSOT file access
 tests/                     # node:test unit tests, no live API calls
 ```

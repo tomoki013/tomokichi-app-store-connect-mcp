@@ -1,4 +1,5 @@
 import { asc } from "../../asc/client.js";
+import { AppStoreConnectError } from "../../asc/errors.js";
 import { resolveApp } from "../../utils/resolveApp.js";
 import type { AppleListResponse } from "../../asc/types.js";
 
@@ -9,6 +10,15 @@ import type { AppleListResponse } from "../../asc/types.js";
  * including that GET/POST are under /v2/appAvailabilities while PATCH for a
  * single territory is under /v1/territoryAvailabilities (a deliberate,
  * documented version split, not a typo).
+ *
+ * POST payload shape (fixed from an earlier, incorrect assumption — see git
+ * history): a resource-linkage entry inside `relationships.territoryAvailabilities.data`
+ * cannot carry an `attributes` object (that's invalid JSON:API and 422s —
+ * linkage objects are `{ type, id }` only). Each territory's `available`
+ * flag has to live on a full `territoryAvailabilities` resource declared in
+ * the request's top-level `included` array, referenced by a locally-declared
+ * id, the same included/local-id pattern AppPriceSchedule uses (see
+ * ../pricing/service.ts).
  */
 
 interface TerritoryAttributes {
@@ -24,11 +34,21 @@ async function listAllTerritoryIds(): Promise<string[]> {
   return territoryCache;
 }
 
+/**
+ * See getPriceScheduleId in ../pricing/service.ts for why a 404 here (on an
+ * already-resolved, real app id) is treated as "not configured yet" rather
+ * than propagated as an error.
+ */
 async function getAppAvailabilityId(appId: string): Promise<string | undefined> {
-  const response = await asc.get<{ data?: { id: string } | null }>(
-    `/v1/apps/${appId}/relationships/appAvailabilityV2`
-  );
-  return response.data?.id ?? undefined;
+  try {
+    const response = await asc.get<{ data?: { id: string } | null }>(
+      `/v1/apps/${appId}/relationships/appAvailabilityV2`
+    );
+    return response.data?.id ?? undefined;
+  } catch (err) {
+    if (err instanceof AppStoreConnectError && err.status === 404) return undefined;
+    throw err;
+  }
 }
 
 export interface TerritoryAvailabilityEntry {
@@ -135,6 +155,8 @@ export async function ascAvailabilityUpdate(
     };
   }
 
+  const localIdFor = (territoryId: string) => `\${ta-${territoryId}}`;
+
   await asc.post("/v2/appAvailabilities", {
     data: {
       type: "appAvailabilities",
@@ -142,14 +164,16 @@ export async function ascAvailabilityUpdate(
       relationships: {
         app: { data: { type: "apps", id: app.id } },
         territoryAvailabilities: {
-          data: expanded.map((territoryId) => ({
-            type: "territoryAvailabilities",
-            attributes: { available: true },
-            relationships: { territory: { data: { type: "territories", id: territoryId } } },
-          })),
+          data: expanded.map((territoryId) => ({ type: "territoryAvailabilities", id: localIdFor(territoryId) })),
         },
       },
     },
+    included: expanded.map((territoryId) => ({
+      type: "territoryAvailabilities",
+      id: localIdFor(territoryId),
+      attributes: { available: true },
+      relationships: { territory: { data: { type: "territories", id: territoryId } } },
+    })),
   });
 
   return ascAvailabilityGet(appIdentifier);

@@ -1,4 +1,5 @@
 import { asc } from "../../asc/client.js";
+import { AppStoreConnectError } from "../../asc/errors.js";
 import { resolveApp } from "../../utils/resolveApp.js";
 import { buildDryRunResult, type DryRunResult } from "../../utils/dryRun.js";
 
@@ -11,12 +12,16 @@ import { buildDryRunResult, type DryRunResult } from "../../utils/dryRun.js";
  * reliably, per the project brief's priority. Paid price-point management
  * is NOT exposed as a tool yet — the App Price Schedule API has had several
  * documented behavior changes/bugs on Apple's developer forums, and a
- * half-correct paid-pricing tool is worse than none. ascPricingSetFree's
- * shape (a manualPrices entry is a bare `{ type: "appPrices", id }` pointing
- * directly at an AppPricePointV3 id) is inferred from Apple's schema — there
- * is no separate AppPrice creation endpoint — so if this id-reuse assumption
- * is ever wrong, Apple's API will reject it with a clear validation error
- * rather than silently mispricing the app.
+ * half-correct paid-pricing tool is worse than none.
+ *
+ * manualPrices shape (fixed from an earlier, incorrect assumption — see
+ * git history): an AppPriceScheduleCreateRequest's `manualPrices` relationship
+ * cannot reference an AppPricePointV3 id directly (that 409s with "appPricePoint
+ * relationship required"). It must reference a *locally-declared* `appPrices`
+ * resource carried in the request's top-level `included` array, and that
+ * included resource is what actually points at the AppPricePointV3 via its
+ * own `relationships.appPricePoint`. Confirmed against a working example in
+ * Apple's developer forums (search "AppPriceInlineCreate manualPrices").
  */
 
 interface AppPricePointAttributes {
@@ -35,11 +40,25 @@ export interface PricingInfo {
   manualPriceCount: number;
 }
 
+/**
+ * A to-one relationship endpoint like this should return `{ data: null }`
+ * when unset (per JSON:API), but Apple's API frequently 404s instead for an
+ * app whose Pricing tab has never been opened in the App Store Connect web
+ * UI. Since `appId` is already a resolved, real app id at this point, a 404
+ * here means "not configured yet", not "app not found" — treat it the same
+ * as `{ data: null }` rather than surfacing a confusing 404 for a perfectly
+ * valid, just-never-initialized app.
+ */
 async function getPriceScheduleId(appId: string): Promise<string | undefined> {
-  const response = await asc.get<{ data?: { id: string } | null }>(
-    `/v1/apps/${appId}/relationships/appPriceSchedule`
-  );
-  return response.data?.id ?? undefined;
+  try {
+    const response = await asc.get<{ data?: { id: string } | null }>(
+      `/v1/apps/${appId}/relationships/appPriceSchedule`
+    );
+    return response.data?.id ?? undefined;
+  } catch (err) {
+    if (err instanceof AppStoreConnectError && err.status === 404) return undefined;
+    throw err;
+  }
 }
 
 export async function ascPricingGet(appIdentifier: string): Promise<PricingInfo> {
@@ -115,15 +134,27 @@ export async function ascPricingSetFree(
   const app = await resolveApp(appIdentifier);
   const freePricePointId = await findFreePricePointId(app.id, baseTerritory);
 
+  const localPriceId = "${newprice-0}";
   await asc.post("/v1/appPriceSchedules", {
     data: {
       type: "appPriceSchedules",
+      attributes: {},
       relationships: {
         app: { data: { type: "apps", id: app.id } },
         baseTerritory: { data: { type: "territories", id: baseTerritory } },
-        manualPrices: { data: [{ type: "appPrices", id: freePricePointId }] },
+        manualPrices: { data: [{ type: "appPrices", id: localPriceId }] },
       },
     },
+    included: [
+      {
+        type: "appPrices",
+        id: localPriceId,
+        attributes: { startDate: null },
+        relationships: {
+          appPricePoint: { data: { type: "appPricePoints", id: freePricePointId } },
+        },
+      },
+    ],
   });
 
   return ascPricingGet(appIdentifier);

@@ -1,6 +1,9 @@
+import { stat } from "node:fs/promises";
+import { basename } from "node:path";
 import { asc } from "../../asc/client.js";
 import { resolveApp } from "../../utils/resolveApp.js";
 import { buildDryRunResult, type DryRunResult } from "../../utils/dryRun.js";
+import { uploadFileChunks, md5OfFile } from "../../utils/fileUpload.js";
 import type {
   AppleInAppPurchaseAttributes,
   AppleInAppPurchaseLocalizationAttributes,
@@ -37,13 +40,28 @@ import type {
  * must be attached to. There is no tool here to manage IAP versions
  * directly; ascIapVersionId always resolves the (sole) current one.
  *
- * Pricing mirrors the app-level pricing module's already-reviewed pattern
- * (single base-territory manual price, Apple auto-equalizes other
- * currencies): POST /v1/inAppPurchasePriceSchedules with relationships
- * inAppPurchase/baseTerritory/manualPrices, where a manualPrices entry is a
- * bare `{ type: "inAppPurchasePrices", id }` reusing an
- * inAppPurchasePricePoints id directly (confirmed live) — same id-reuse
- * shape as ascPricingSetFree, no separate price-creation endpoint.
+ * Pricing mirrors the app-level pricing module's pattern (single
+ * base-territory manual price, Apple auto-equalizes other currencies):
+ * POST /v1/inAppPurchasePriceSchedules with relationships
+ * inAppPurchase/baseTerritory/manualPrices. As with AppPriceSchedule (see
+ * ../pricing/service.ts), a manualPrices entry cannot reference an
+ * inAppPurchasePricePoints id directly — that 409s. It must reference a
+ * locally-declared `inAppPurchasePrices` resource in the request's
+ * top-level `included` array, which points at the price point via its own
+ * `relationships.inAppPurchasePricePoint`.
+ *
+ * Review screenshot (App Store review-only asset, distinct from any
+ * customer-facing screenshot): the InAppPurchaseAppStoreReviewScreenshot
+ * resource — confirmed present in the App Store Connect API's public schema
+ * (not to be confused with App Privacy, which genuinely has no API). Same
+ * chunked-upload pattern as asc_screenshot_upload (see
+ * ../screenshots/service.ts): POST /v1/inAppPurchaseAppStoreReviewScreenshots
+ * (attributes: fileName, fileSize; relationships: inAppPurchaseV2, to-one,
+ * type "inAppPurchases") to reserve the asset and get uploadOperations,
+ * upload the chunks, then PATCH to commit with { uploaded: true,
+ * sourceFileChecksum }. It's a to-one relationship (one screenshot per IAP)
+ * — asc_iap_review_screenshot_upload deletes any existing one first so
+ * re-running it behaves like a replace, not an error.
  */
 
 function toSummary(resource: AppleResource<AppleInAppPurchaseAttributes>): InAppPurchaseSummary {
@@ -321,16 +339,141 @@ export async function ascIapPriceUpdate(
 
   const pricePointId = await findIapPricePointId(iap.id, baseTerritory, customerPrice);
 
+  const localPriceId = "${newprice-0}";
   await asc.post("/v1/inAppPurchasePriceSchedules", {
     data: {
       type: "inAppPurchasePriceSchedules",
       relationships: {
         inAppPurchase: { data: { type: "inAppPurchases", id: iap.id } },
         baseTerritory: { data: { type: "territories", id: baseTerritory } },
-        manualPrices: { data: [{ type: "inAppPurchasePrices", id: pricePointId }] },
+        manualPrices: { data: [{ type: "inAppPurchasePrices", id: localPriceId }] },
       },
     },
+    included: [
+      {
+        type: "inAppPurchasePrices",
+        id: localPriceId,
+        attributes: { startDate: null },
+        relationships: {
+          inAppPurchasePricePoint: { data: { type: "inAppPurchasePricePoints", id: pricePointId } },
+        },
+      },
+    ],
   });
 
   return ascIapPricingGet(appIdentifier, iapIdentifier);
+}
+
+interface AppMediaState {
+  state: string;
+  errors?: Array<{ errorCode?: string; message?: string }>;
+  warnings?: Array<{ errorCode?: string; message?: string }>;
+}
+
+interface AppleIapReviewScreenshotAttributes {
+  fileName?: string;
+  fileSize?: number;
+  sourceFileChecksum?: string;
+  assetDeliveryState?: AppMediaState;
+  uploadOperations?: Array<{
+    url: string;
+    method: string;
+    offset: number;
+    length: number;
+    requestHeaders?: Array<{ name: string; value: string }>;
+  }>;
+}
+
+export interface IapReviewScreenshotSummary {
+  id: string;
+  fileName?: string;
+  fileSize?: number;
+  assetDeliveryState?: string;
+}
+
+function toReviewScreenshotSummary(
+  resource: AppleResource<AppleIapReviewScreenshotAttributes>
+): IapReviewScreenshotSummary {
+  const a = resource.attributes;
+  return {
+    id: resource.id,
+    ...(a.fileName !== undefined && { fileName: a.fileName }),
+    ...(a.fileSize !== undefined && { fileSize: a.fileSize }),
+    ...(a.assetDeliveryState?.state !== undefined && { assetDeliveryState: a.assetDeliveryState.state }),
+  };
+}
+
+/**
+ * Gets the IAP's current App Store review screenshot, if any — a to-one
+ * relationship, so at most one exists per IAP. Returns undefined if none has
+ * been uploaded yet.
+ */
+export async function ascIapReviewScreenshotGet(
+  appIdentifier: string,
+  iapIdentifier: string
+): Promise<IapReviewScreenshotSummary | undefined> {
+  const iap = await resolveIap(appIdentifier, iapIdentifier);
+  const response = await asc.get<{
+    data: { relationships?: { appStoreReviewScreenshot?: { data?: { id: string } | null } } };
+    included?: Array<{ type: string; id: string; attributes: AppleIapReviewScreenshotAttributes }>;
+  }>(`/v2/inAppPurchases/${iap.id}?include=appStoreReviewScreenshot`);
+  const screenshotId = response.data.relationships?.appStoreReviewScreenshot?.data?.id;
+  if (!screenshotId) return undefined;
+  const included = response.included?.find((i) => i.type === "inAppPurchaseAppStoreReviewScreenshots" && i.id === screenshotId);
+  return included ? toReviewScreenshotSummary(included as AppleResource<AppleIapReviewScreenshotAttributes>) : { id: screenshotId };
+}
+
+export async function ascIapReviewScreenshotDelete(screenshotId: string): Promise<void> {
+  await asc.delete(`/v1/inAppPurchaseAppStoreReviewScreenshots/${screenshotId}`);
+}
+
+/**
+ * Uploads the App Store review-only screenshot for an in-app purchase — the
+ * image shown to Apple's reviewer pointing at where the purchase appears in
+ * the app's UI. This is NOT a customer-facing asset and is unrelated to
+ * asc_screenshot_upload (App Store listing screenshots). Since it's a
+ * to-one relationship, any existing review screenshot is deleted first so
+ * this behaves as a replace on re-run rather than an Apple API error.
+ */
+export async function ascIapReviewScreenshotUpload(
+  appIdentifier: string,
+  iapIdentifier: string,
+  filePath: string
+): Promise<IapReviewScreenshotSummary> {
+  const iap = await resolveIap(appIdentifier, iapIdentifier);
+
+  const existing = await ascIapReviewScreenshotGet(appIdentifier, iapIdentifier);
+  if (existing) await ascIapReviewScreenshotDelete(existing.id);
+
+  const fileStat = await stat(filePath);
+  const created = await asc.post<{ data: AppleResource<AppleIapReviewScreenshotAttributes> }>(
+    "/v1/inAppPurchaseAppStoreReviewScreenshots",
+    {
+      data: {
+        type: "inAppPurchaseAppStoreReviewScreenshots",
+        attributes: { fileName: basename(filePath), fileSize: fileStat.size },
+        relationships: { inAppPurchaseV2: { data: { type: "inAppPurchases", id: iap.id } } },
+      },
+    }
+  );
+
+  const operations = created.data.attributes.uploadOperations ?? [];
+  if (operations.length === 0) {
+    throw new Error("App Store Connect did not return any upload operations for this review screenshot.");
+  }
+  await uploadFileChunks(filePath, operations);
+
+  const hash = await md5OfFile(filePath);
+  const committed = await asc.patch<{ data: AppleResource<AppleIapReviewScreenshotAttributes> }>(
+    `/v1/inAppPurchaseAppStoreReviewScreenshots/${created.data.id}`,
+    {
+      data: {
+        type: "inAppPurchaseAppStoreReviewScreenshots",
+        id: created.data.id,
+        attributes: { uploaded: true, sourceFileChecksum: hash },
+      },
+    }
+  );
+
+  return toReviewScreenshotSummary(committed.data);
 }

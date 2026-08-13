@@ -17,6 +17,7 @@ import { registerContentRightsTools } from "../tools/contentRights/index.js";
 import { registerReleaseSyncTools } from "../tools/releaseSync/index.js";
 import { registerReleasePreflightTools } from "../tools/releasePreflight/index.js";
 import { registerIapTools } from "../tools/iap/index.js";
+import { registerSubscriptionTools } from "../tools/subscriptions/index.js";
 
 /**
  * This server covers App Store Connect only. Xcode operations (build, test,
@@ -47,6 +48,7 @@ export function createServer(): McpServer {
   registerReleaseSyncTools(server);
   registerReleasePreflightTools(server);
   registerIapTools(server);
+  registerSubscriptionTools(server);
 
   return server;
 }

@@ -63,9 +63,21 @@ test('ascAvailabilityUpdate expands ["ALL"] to every known territory', async () 
     ],
     async () => {
       await ascAvailabilityUpdate("io.tmkch.test", ["ALL"], false, false);
-      const territoryIds = (
-        postBody as { data: { relationships: { territoryAvailabilities: { data: Array<{ relationships: { territory: { data: { id: string } } } }> } } } }
-      ).data.relationships.territoryAvailabilities.data.map((t) => t.relationships.territory.data.id);
+      const body = postBody as {
+        data: { relationships: { territoryAvailabilities: { data: Array<{ type: string; id: string }> } } };
+        included: Array<{ id: string; type: string; attributes: { available: boolean }; relationships: { territory: { data: { id: string } } } }>;
+      };
+      // Resource-linkage entries under relationships must be bare {type, id} — no attributes
+      // (that shape is exactly what produced Apple's 422 "attributes value is invalid").
+      for (const entry of body.data.relationships.territoryAvailabilities.data) {
+        assert.deepEqual(Object.keys(entry).sort(), ["id", "type"]);
+      }
+      const territoryIds = body.data.relationships.territoryAvailabilities.data.map((linkage) => {
+        const included = body.included.find((i) => i.id === linkage.id);
+        assert.ok(included, `included resource for linkage id "${linkage.id}" must be present`);
+        assert.equal(included?.attributes.available, true);
+        return included?.relationships.territory.data.id;
+      });
       assert.deepEqual(territoryIds.sort(), ["CAN", "GBR", "JPN", "USA"]);
     }
   );
@@ -78,6 +90,24 @@ test("ascAvailabilityGet reports configured:false when the app has no availabili
       appHandler(),
       (url: string) =>
         url.includes("/relationships/appAvailabilityV2") ? { status: 200, body: { data: null } } : undefined,
+    ],
+    async () => {
+      const result = await ascAvailabilityGet("io.tmkch.test");
+      assert.equal(result.configured, false);
+      assert.deepEqual(result.territories, []);
+    }
+  );
+});
+
+test("ascAvailabilityGet treats a 404 on the appAvailabilityV2 relationship as not-yet-configured, not an error", async () => {
+  clearAppCache();
+  await withMockedAsc(
+    [
+      appHandler(),
+      (url: string) =>
+        url.includes("/relationships/appAvailabilityV2")
+          ? { status: 404, body: { errors: [{ status: "404", title: "Not Found" }] } }
+          : undefined,
     ],
     async () => {
       const result = await ascAvailabilityGet("io.tmkch.test");

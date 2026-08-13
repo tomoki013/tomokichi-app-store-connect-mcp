@@ -11,6 +11,8 @@ import {
   ascIapPricePointsList,
   ascIapPricingGet,
   ascIapPriceUpdate,
+  ascIapReviewScreenshotGet,
+  ascIapReviewScreenshotUpload,
 } from "./service.js";
 
 const IAP_TYPE_DESCRIPTION =
@@ -60,7 +62,7 @@ export function registerIapTools(server: McpServer): void {
     {
       title: "[Write] Create an in-app purchase",
       description:
-        "Write. Creates a new in-app purchase product for an app. After creating it, use asc_iap_localization_create to add at least one locale's display name/description, and asc_iap_price_update to set a price, before it can be submitted for review.",
+        "Write. Creates a new in-app purchase product for an app. After creating it, use asc_iap_localization_create to add at least one locale's display name/description, asc_iap_price_update to set a price, and asc_iap_review_screenshot_upload to attach the required App Review screenshot, before it can be submitted for review. Note: a newly-created IAP must also be manually selected for review in App Store Connect's web UI (version page → \"In-App Purchases and Subscriptions\") before asc_submit_for_review — there is no public API for that attachment step; Apple will otherwise reject the submission (typically HTTP 409).",
       inputSchema: {
         appId: z.string().describe("Bundle id, app name, or App Store Connect app id"),
         name: z.string().describe("Reference name shown in App Store Connect (not shown to users)"),
@@ -209,6 +211,47 @@ export function registerIapTools(server: McpServer): void {
     async ({ appId, iapId, customerPrice, baseTerritory, dryRun }) => {
       try {
         return toolJson(await ascIapPriceUpdate(appId, iapId, customerPrice, baseTerritory, dryRun));
+      } catch (err) {
+        return toolError(err);
+      }
+    }
+  );
+
+  server.registerTool(
+    "asc_iap_review_screenshot_get",
+    {
+      title: "[Read] Get an in-app purchase's App Review screenshot",
+      description:
+        "Read-only. Gets the App Review-only screenshot currently attached to an in-app purchase (not a customer-facing asset — see asc_iap_review_screenshot_upload). Returns undefined if none has been uploaded yet.",
+      inputSchema: {
+        appId: z.string().describe("Bundle id, app name, or App Store Connect app id"),
+        iapId: z.string().describe("In-app purchase id or product id"),
+      },
+    },
+    async ({ appId, iapId }) => {
+      try {
+        return toolJson({ reviewScreenshot: (await ascIapReviewScreenshotGet(appId, iapId)) ?? null });
+      } catch (err) {
+        return toolError(err);
+      }
+    }
+  );
+
+  server.registerTool(
+    "asc_iap_review_screenshot_upload",
+    {
+      title: "[Write] Upload an in-app purchase's App Review screenshot",
+      description:
+        "Write. Uploads the App Review-only screenshot for an in-app purchase — the image shown to Apple's reviewer pointing at where the purchase appears in the app's UI (App Store Connect calls this the \"Review Screenshot\"; it is separate from any customer-facing App Store listing screenshot and from asc_screenshot_upload). Since only one review screenshot can exist per IAP, calling this again replaces the existing one automatically. Required before an in-app purchase can be submitted for review.",
+      inputSchema: {
+        appId: z.string().describe("Bundle id, app name, or App Store Connect app id"),
+        iapId: z.string().describe("In-app purchase id or product id"),
+        filePath: z.string().describe("Absolute path to the local screenshot image file"),
+      },
+    },
+    async ({ appId, iapId, filePath }) => {
+      try {
+        return toolJson({ reviewScreenshot: await ascIapReviewScreenshotUpload(appId, iapId, filePath) });
       } catch (err) {
         return toolError(err);
       }

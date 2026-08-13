@@ -85,11 +85,56 @@ test("ascPricingSetFree finds the $0 price point and schedules it", async () => 
     ],
     async () => {
       const result = await ascPricingSetFree("io.tmkch.test", "USA", false);
-      const manualPrices = (
-        scheduleBody as { data: { relationships: { manualPrices: { data: Array<{ id: string; type: string }> } } } }
-      ).data.relationships.manualPrices.data;
-      assert.deepEqual(manualPrices, [{ type: "appPrices", id: "pp-free" }]);
+      const body = scheduleBody as {
+        data: { relationships: { manualPrices: { data: Array<{ id: string; type: string }> } } };
+        included: Array<{ id: string; type: string; relationships: { appPricePoint: { data: { id: string } } } }>;
+      };
+      const manualPrices = body.data.relationships.manualPrices.data;
+      assert.equal(manualPrices.length, 1);
+      assert.equal(manualPrices[0]?.type, "appPrices");
+      // manualPrices must reference a resource declared in `included`, not the price point id directly
+      // (referencing the price point id directly is the exact shape that produced Apple's 409
+      // "appPricePoint relationship required").
+      const includedPrice = body.included.find((i) => i.id === manualPrices[0]?.id);
+      assert.ok(includedPrice, "manualPrices entry must be declared in the request's included array");
+      assert.equal(includedPrice?.type, "appPrices");
+      assert.equal(includedPrice?.relationships.appPricePoint.data.id, "pp-free");
       assert.equal((result as { isFree: boolean }).isFree, true);
+    }
+  );
+});
+
+test("ascPricingGet treats a 404 on the appPriceSchedule relationship as not-yet-configured, not an error", async () => {
+  clearAppCache();
+  await withMockedAsc(
+    [
+      appHandler(),
+      (url: string) =>
+        url.includes("/relationships/appPriceSchedule")
+          ? { status: 404, body: { errors: [{ status: "404", title: "Not Found" }] } }
+          : undefined,
+    ],
+    async () => {
+      const result = await ascPricingGet("io.tmkch.test");
+      assert.equal(result.configured, false);
+      assert.equal(result.isFree, null);
+    }
+  );
+});
+
+test("ascPricingSetFree dryRun does not hit the network with a 404 for an app whose pricing was never opened in ASC", async () => {
+  clearAppCache();
+  await withMockedAsc(
+    [
+      appHandler(),
+      (url: string) =>
+        url.includes("/relationships/appPriceSchedule")
+          ? { status: 404, body: { errors: [{ status: "404", title: "Not Found" }] } }
+          : undefined,
+    ],
+    async () => {
+      const result = await ascPricingSetFree("io.tmkch.test", "USA", true);
+      assert.equal((result as { dryRun: boolean }).dryRun, true);
     }
   );
 });

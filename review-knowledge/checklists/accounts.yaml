@@ -1,0 +1,45 @@
+# Applies only when the app has account functionality (`hasAccounts` in the
+# preflight `context` input). Demo account presence itself is already
+# covered automatically by base.demo-account (delegates to
+# asc_release_preflight's `demoAccount` check via review.demoAccountRequired
+# / review.demoAccountConfigured) — not repeated here.
+rules:
+  - id: review.accounts.registration-login-logout
+    title: Registration / login / logout flow documented
+    category: accounts
+    guideline: "2.1"
+    severity: warning
+    applies_when: { has_accounts: true }
+    verification:
+      type: user_confirmation
+      question: >
+        Can a reviewer register a new account (or use the demo account),
+        log in, and log out without hitting a dead end?
+    source: { type: apple_documentation }
+
+  - id: review.accounts.account-deletion
+    title: In-app account deletion available
+    category: accounts
+    guideline: "5.1.1(v)"
+    severity: required
+    applies_when: { has_accounts: true }
+    verification:
+      type: user_confirmation
+      question: >
+        Can a user delete their account from within the app (not just
+        deactivate it or contact support), per Guideline 5.1.1(v)?
+    source: { type: apple_documentation }
+
+  - id: review.accounts.multiple-account-types
+    title: Multiple account types, if any, are documented
+    category: accounts
+    guideline: "2.1"
+    severity: warning
+    applies_when: { has_accounts: true }
+    verification:
+      type: user_confirmation
+      question: >
+        Does the app have more than one account type/role (e.g. free vs.
+        paid, personal vs. business)? If so, are Review Notes clear on which
+        one the reviewer's account/credentials belong to?
+    source: { type: tomokichi_policy }

@@ -18,6 +18,8 @@ import { registerReleaseSyncTools } from "../tools/releaseSync/index.js";
 import { registerReleasePreflightTools } from "../tools/releasePreflight/index.js";
 import { registerIapTools } from "../tools/iap/index.js";
 import { registerSubscriptionTools } from "../tools/subscriptions/index.js";
+import { registerAppReviewPreflightTools } from "../tools/appReviewPreflight/index.js";
+import { registerReviewIncidentTools } from "../tools/reviewIncidents/index.js";
 
 /**
  * This server covers App Store Connect only. Xcode operations (build, test,
@@ -26,7 +28,7 @@ import { registerSubscriptionTools } from "../tools/subscriptions/index.js";
  */
 export function createServer(): McpServer {
   const server = new McpServer({
-    name: "appstore-connect-mcp",
+    name: "tomokichi-app-store-connect-mcp",
     version: "0.3.0",
   });
 
@@ -49,6 +51,8 @@ export function createServer(): McpServer {
   registerReleasePreflightTools(server);
   registerIapTools(server);
   registerSubscriptionTools(server);
+  registerAppReviewPreflightTools(server);
+  registerReviewIncidentTools(server);
 
   return server;
 }

@@ -1,0 +1,86 @@
+# One rule per sensitive capability. Each `applies_when` flag (usesCamera,
+# usesLocation, usesContacts, usesMicrophone, usesBluetooth, usesAtt in the
+# preflight `context` input) is not auto-detectable from the API and
+# defaults to false (N/A) unless the caller states the app uses it.
+# Purpose-string wording quality can't be graded automatically, so these
+# stay `warning` severity even once confirmed.
+rules:
+  - id: review.permissions.camera
+    title: Camera usage purpose string is clear
+    category: permissions
+    guideline: "5.1.1"
+    severity: warning
+    applies_when: { uses_camera: true }
+    verification:
+      type: user_confirmation
+      question: >
+        Does NSCameraUsageDescription clearly explain why the app needs the
+        camera and how it's used?
+    source: { type: apple_documentation }
+
+  - id: review.permissions.location
+    title: Location usage purpose string is clear
+    category: permissions
+    guideline: "5.1.1"
+    severity: warning
+    applies_when: { uses_location: true }
+    verification:
+      type: user_confirmation
+      question: >
+        Does the location usage description (NSLocationWhenInUseUsageDescription
+        / NSLocationAlwaysAndWhenInUseUsageDescription) clearly explain why
+        the app needs location and how it's used?
+    source: { type: apple_documentation }
+
+  - id: review.permissions.contacts
+    title: Contacts usage purpose string is clear
+    category: permissions
+    guideline: "5.1.1"
+    severity: warning
+    applies_when: { uses_contacts: true }
+    verification:
+      type: user_confirmation
+      question: >
+        Does NSContactsUsageDescription clearly explain why the app needs
+        contacts access and how it's used?
+    source: { type: apple_documentation }
+
+  - id: review.permissions.microphone
+    title: Microphone usage purpose string is clear
+    category: permissions
+    guideline: "5.1.1"
+    severity: warning
+    applies_when: { uses_microphone: true }
+    verification:
+      type: user_confirmation
+      question: >
+        Does NSMicrophoneUsageDescription clearly explain why the app needs
+        the microphone and how it's used?
+    source: { type: apple_documentation }
+
+  - id: review.permissions.bluetooth
+    title: Bluetooth usage purpose string is clear
+    category: permissions
+    guideline: "5.1.1"
+    severity: warning
+    applies_when: { uses_bluetooth: true }
+    verification:
+      type: user_confirmation
+      question: >
+        Does NSBluetoothAlwaysUsageDescription clearly explain why the app
+        needs Bluetooth and how it's used?
+    source: { type: apple_documentation }
+
+  - id: review.permissions.att
+    title: App Tracking Transparency prompt and purpose string are correct
+    category: permissions
+    guideline: "5.1.1"
+    severity: warning
+    applies_when: { uses_att: true }
+    verification:
+      type: user_confirmation
+      question: >
+        Does the app show the ATT prompt before any tracking occurs, and
+        does NSUserTrackingUsageDescription clearly explain what tracking
+        is used for?
+    source: { type: apple_documentation }

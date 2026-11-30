@@ -1,4 +1,4 @@
-# appstore-connect-mcp
+# Tomokichi App Store Connect MCP
 
 A local-only [Model Context Protocol](https://modelcontextprotocol.io) server that gives Claude
 Code (or any MCP-capable coding agent) safe access to **App Store Connect only**: apps, builds,
@@ -14,7 +14,7 @@ security rules.
 ```
 Claude Code
 ├── xcode              → Apple's official Xcode MCP (xcrun mcpbridge)
-└── appstore-connect-mcp   → this project (stdio)
+└── tomokichi-app-store-connect-mcp   → this project (stdio)
 ```
 
 - macOS only
@@ -22,6 +22,8 @@ Claude Code
 - No database
 - Your `.p8` private key is never written into this repo or committed. It lives outside the
   repo (e.g. `~/.config/appstore-connect-mcp/`) and is read from disk only when signing a JWT.
+  The storage directory keeps its historical name for compatibility with existing credentials and
+  review answers; it is intentionally separate from this Repository/MCP name.
 
 ## Requirements
 
@@ -50,7 +52,7 @@ Verify:
 claude mcp list
 ```
 
-### 2. appstore-connect-mcp
+### 2. tomokichi-app-store-connect-mcp
 
 ```bash
 mise install
@@ -101,13 +103,13 @@ and credentials are valid end-to-end.
 
 ## Registering with Claude Code
 
-Add appstore-connect-mcp as its own MCP server, alongside `xcode`:
+Add tomokichi-app-store-connect-mcp as its own MCP server, alongside `xcode`:
 
 ```bash
-claude mcp add appstore-connect-mcp -- mise run dev --cwd /absolute/path/to/appstore-connect-mcp
+claude mcp add tomokichi-app-store-connect-mcp -- mise run dev --cwd /absolute/path/to/tomokichi-app-store-connect-mcp
 ```
 
-Replace `/absolute/path/to/appstore-connect-mcp` with wherever you cloned this repo — that path is
+Replace `/absolute/path/to/tomokichi-app-store-connect-mcp` with wherever you cloned this repo — that path is
 environment-specific and shouldn't be assumed.
 
 If your Claude Code client doesn't support `claude mcp add` (e.g. a desktop app without the CLI),
@@ -116,9 +118,9 @@ add an entry to its MCP config JSON instead:
 ```json
 {
   "mcpServers": {
-    "appstore-connect-mcp": {
+    "tomokichi-app-store-connect-mcp": {
       "command": "mise",
-      "args": ["-C", "/absolute/path/to/appstore-connect-mcp", "run", "dev"],
+      "args": ["-C", "/absolute/path/to/tomokichi-app-store-connect-mcp", "run", "dev"],
       "env": {
         "ASC_KEY_ID": "...",
         "ASC_ISSUER_ID": "...",
@@ -139,7 +141,7 @@ After registering, confirm both servers are visible:
 claude mcp list
 ```
 
-You should see both `xcode` and `appstore-connect-mcp`.
+You should see both `xcode` and `tomokichi-app-store-connect-mcp`.
 
 ## Tools
 
@@ -214,6 +216,8 @@ at a glance (see `CLAUDE.md` for the philosophy behind this).
 | `asc_subscription_review_screenshot_upload` | Write | Upload/replace a subscription's App Review-only screenshot |
 | `asc_release_sync` | Write | Sync `.appstore/` SSOT config to App Store Connect, diff-based (supports `dryRun`) |
 | `asc_release_preflight` | Read | Comprehensive App Review readiness check |
+| `asc_app_review_preflight` | Write | Knowledge-based preflight — base checklist + new-app/accounts/IAP/subscription/UGC/permissions/regional rules, PASS/FAIL/WARN/NEEDS_USER_CONFIRMATION/N-A (see [Review Knowledge Base](#review-knowledge-base)) |
+| `asc_review_incident_record` | Write | Record a real App Review rejection/"Information Needed" response into the review knowledge base |
 | `asc_submission_status` | Read | Get App Review status for a version |
 | `asc_submit_for_review` | **Destructive/Release** | Submit a version for App Review — runs preflight first, **always shows a native macOS confirmation dialog** |
 | `asc_review_submission_cancel` | Write | Withdraw the app's currently open review submission |
@@ -244,6 +248,48 @@ deletes apps or in-app purchases.
   creating the app record for the very first time all still require the App Store Connect web UI —
   there is no public API to check agreement status, so a 409/422 on a pricing/availability write
   that persists after retrying is worth checking there first.
+
+### Review Knowledge Base
+
+`asc_release_preflight` answers everything the public App Store Connect API can. It cannot answer
+things Apple's reviewers actually ask for — was this tested on a physical device, what does the
+app do, does behavior differ by region — and it has no memory of past rejections. `review-knowledge/`
+and `asc_app_review_preflight` (`src/reviewKnowledge/`, `src/tools/appReviewPreflight/`) exist to
+close that gap:
+
+```
+review-knowledge/
+├── checklists/    # Rule YAML — base.yaml delegates 1:1 to asc_release_preflight's own checks;
+│                  # new-app.yaml / accounts.yaml / purchases.yaml / subscriptions.yaml / ugc.yaml /
+│                  # permissions.yaml / advertising.yaml / regional.yaml are conditional
+├── guidelines/    # One file per Apple App Review Guideline id (e.g. 2.1.yaml)
+└── incidents/     # One file per real rejection/"Information Needed" response received
+```
+
+Each rule reports one of `PASS` / `FAIL` / `WARN` / `NEEDS_USER_CONFIRMATION` / `N/A`. Rules either
+`api_delegate` to an existing `asc_release_preflight` check (never reimplemented), or ask a
+`user_confirmation` question that only a human can answer — nothing is guessed. Whether a
+conditional checklist applies is either auto-detected (`new_app_submission` — has this app ever
+reached `READY_FOR_SALE`; `has_iap` / `has_subscription` — via `asc_iap_list` /
+`asc_subscription_groups_list`) or passed explicitly via the `context` input (`hasAccounts`,
+`hasUgc`, `usesCamera`/`usesLocation`/`usesContacts`/`usesMicrophone`/`usesBluetooth`/`usesAtt`,
+`hasAdvertising`, `regulatedIndustry`) — a flag that's never stated defaults to `false` → `N/A`,
+it is never asked as a question. `readyForSubmission` is `true` only when there are no `FAIL` and
+no `NEEDS_USER_CONFIRMATION` checks left.
+
+Answers to `NEEDS_USER_CONFIRMATION` questions are passed via the `answers` input (keyed by check
+id) and persisted to `~/.config/appstore-connect-mcp/review-answers/` — once answered for a given
+app+version, the same question isn't asked again on a later call.
+
+The `new-app.yaml` and `regional.yaml` checklists were seeded from a real incident: Colorvia's
+first submission got a Guideline 2.1 "Information Needed" response asking for a physical-device
+screen recording, tested device/OS, a functional description, access instructions, external
+services used, and regional differences (`review-knowledge/incidents/2026-08-14-colorvia-guideline-2.1.yaml`).
+Use `asc_review_incident_record` to log the next one — it writes a new incident file, links it
+from the guideline file, and refuses to create a duplicate for the same app+date+guideline. It
+does **not** invent new rules automatically; add a new checklist rule by hand once a pattern is
+confirmed (see the "Rule dedup" note in the incident file's comments) and reference it via
+`derivedRuleIds`.
 
 ### `asc_build_upload` / `asc_screenshot_upload` implementation notes
 

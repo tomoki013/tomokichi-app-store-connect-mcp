@@ -1,0 +1,17 @@
+# Applies only when the app shows third-party ads (`hasAdvertising` in the
+# preflight `context` input — not auto-detectable via the API).
+rules:
+  - id: review.advertising.ad-network-disclosure
+    title: Ad network(s) and ad content policy documented
+    category: advertising
+    guideline: "5.1.1"
+    severity: warning
+    applies_when: { has_advertising: true }
+    verification:
+      type: user_confirmation
+      question: >
+        Which ad network(s) does the app use (e.g. Google AdMob), and does
+        the app avoid showing ads that mislead, deceive, or degrade the
+        user experience? If the app is directed at kids, are ads
+        appropriately restricted?
+    source: { type: apple_documentation }

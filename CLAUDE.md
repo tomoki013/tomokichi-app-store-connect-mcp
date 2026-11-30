@@ -1,4 +1,4 @@
-# appstore-connect-mcp
+# tomokichi-app-store-connect-mcp
 
 This project is a local, stdio-only MCP server for App Store Connect. It is one half of a
 two-server setup used from Claude Code — the other half is Apple's official Xcode MCP.
@@ -20,7 +20,7 @@ tooling in this repository. If a task needs Xcode, it belongs in the `xcode` MCP
 **App Store Connect operations** (apps, builds, TestFlight, App Store versions, metadata,
 screenshots, review submission):
 
-Use this project's MCP server (`appstore-connect-mcp` in `claude mcp list`).
+Use this project's MCP server (`tomokichi-app-store-connect-mcp` in `claude mcp list`).
 
 Claude Code is the orchestrator that calls both servers in sequence — neither server calls the
 other.
@@ -28,7 +28,7 @@ other.
 ```
 Claude Code
 ├── xcode              (Apple's official Xcode MCP — xcrun mcpbridge)
-└── appstore-connect-mcp   (this project)
+└── tomokichi-app-store-connect-mcp   (this project)
 ```
 
 ## Security
@@ -39,7 +39,7 @@ Never:
 - print `Authorization` header values
 - commit credentials (`.p8`, `.env`, anything matching `credentials.*` / `secrets.*`)
 - move or copy `.p8` files into this repository — they live under
-  `~/.config/appstore-connect-mcp/` (or wherever `ASC_PRIVATE_KEY_PATH` points), outside any git working tree
+  `~/.config/appstore-connect-mcp/` (historical storage name, or wherever `ASC_PRIVATE_KEY_PATH` points), outside any git working tree
 - read the private key file except when actually signing a JWT (`src/auth/jwt.ts` via
   `src/auth/config.ts`)
 - add a generic "call any App Store Connect endpoint" tool — every capability is a small, named,
@@ -79,6 +79,10 @@ itself exposed as an MCP tool.
 - Things with no public API (App Privacy Nutrition Labels/data-usage responses) are marked
   `manualRequired`/`unsupportedByPublicApi` (see `src/asc/unsupportedByPublicApi.ts`) rather than
   faked. `asc_release_preflight` surfaces these explicitly so they can't be silently missed.
+- Review-readiness questions the public API genuinely cannot answer (physical-device testing,
+  what the app does, regional differences, ...) live in `review-knowledge/` and are surfaced by
+  `asc_app_review_preflight` as `NEEDS_USER_CONFIRMATION` — never guessed, never silently skipped.
+  See "Review Knowledge Base" in README.md and `src/reviewKnowledge/`.
 
 ## Release orchestration
 
@@ -101,8 +105,13 @@ this server never does any of that) with this server's tools:
     asc_age_rating_update / asc_pricing_* / asc_content_rights_update tools directly
 11. asc_version_select_build
 12. asc_release_preflight                          → confirm `ready: true`
-13. asc_submit_for_review                          (runs preflight again internally, then shows
-                                                     the macOS confirmation dialog)
+12a. asc_app_review_preflight                       → resolve every NEEDS_USER_CONFIRMATION with
+                                                     the human (see Review Knowledge Base below)
+                                                     before calling asc_submit_for_review
+13. asc_submit_for_review                          (runs asc_release_preflight again internally,
+                                                     then shows the macOS confirmation dialog —
+                                                     it does NOT re-run asc_app_review_preflight,
+                                                     so step 12a must actually be resolved first)
 ```
 
 **Never:**

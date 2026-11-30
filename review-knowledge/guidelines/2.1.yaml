@@ -1,0 +1,13 @@
+id: "2.1"
+title: App Completeness
+summary: >
+  Apps should be fully functional when submitted for review, with enough
+  information/context for the reviewer to test the app end to end. New app
+  submissions in particular are prone to "Information Needed" responses when the
+  reviewer cannot tell what the app does, how to access its main features, or
+  whether it was tested on a real device.
+apple_url: https://developer.apple.com/app-store/review/guidelines/#2.1-app-completeness
+incidents:
+  - 2026-08-14-colorvia-guideline-2.1
+  - 2026-08-14-yohaku-guideline-2.1
+  - 2026-08-14-tripory-guideline-2.1

@@ -1,0 +1,30 @@
+# Applies only when the app hosts user-generated content (`hasUgc` in the
+# preflight `context` input — not auto-detectable via the API).
+rules:
+  - id: review.ugc.reporting-blocking
+    title: Reporting and blocking implemented
+    category: ugc
+    guideline: "1.2"
+    severity: required
+    applies_when: { has_ugc: true }
+    verification:
+      type: user_confirmation
+      question: >
+        Can a user report objectionable content and block another user
+        from within the app, per Guideline 1.2?
+    source: { type: apple_documentation }
+
+  - id: review.ugc.moderation-contact-terms
+    title: Moderation method, contact, and terms in place
+    category: ugc
+    guideline: "1.2"
+    severity: required
+    applies_when: { has_ugc: true }
+    verification:
+      type: user_confirmation
+      question: >
+        Does the app have a mechanism to filter/remove objectionable
+        content, a way for users to contact you about it, and published
+        terms that the user agrees to (zero tolerance for objectionable
+        content)?
+    source: { type: apple_documentation }

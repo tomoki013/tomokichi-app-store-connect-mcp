@@ -1,11 +1,11 @@
 {
-  "name": "appstore-connect-mcp",
+  "name": "tomokichi-app-store-connect-mcp",
   "version": "0.3.0",
   "description": "Local-only App Store Connect MCP server (stdio) for coding agents. Xcode operations are out of scope — use Apple's official Xcode MCP for those.",
   "main": "dist/index.js",
   "type": "module",
   "bin": {
-    "appstore-connect-mcp": "dist/index.js"
+    "tomokichi-app-store-connect-mcp": "dist/index.js"
   },
   "scripts": {
     "dev": "tsx src/index.ts",

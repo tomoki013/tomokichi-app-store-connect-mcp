@@ -19,7 +19,7 @@ export async function confirmDestructiveAction(
 ): Promise<boolean> {
   const safeMessage = escapeForAppleScriptString(message);
   const safeConfirmLabel = escapeForAppleScriptString(confirmLabel);
-  const script = `display dialog "${safeMessage}" buttons {"Cancel", "${safeConfirmLabel}"} default button "Cancel" cancel button "Cancel" with title "appstore-connect-mcp" with icon caution`;
+  const script = `display dialog "${safeMessage}" buttons {"Cancel", "${safeConfirmLabel}"} default button "Cancel" cancel button "Cancel" with title "tomokichi-app-store-connect-mcp" with icon caution`;
 
   try {
     const { stdout } = await execFile("osascript", ["-e", script]);

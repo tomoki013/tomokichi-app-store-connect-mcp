@@ -1,0 +1,20 @@
+version: 1
+project:
+  name: tomokichi-app-store-connect-mcp
+  type: mcp
+  owner: tomokichi
+repository:
+  default_branch: main
+mcp:
+  allowed:
+    - tomokichi-dev-rules-mcp
+    - tomokichi-app-store-connect-mcp
+checks:
+  required:
+    - typecheck
+    - test
+    - build
+    - secret-scan
+    - dependency-scan
+    - diff
+maturity: development

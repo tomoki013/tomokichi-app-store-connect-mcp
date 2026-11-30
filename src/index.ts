@@ -12,7 +12,7 @@ async function main(): Promise<void> {
 
 main().catch((err) => {
   console.error(
-    "appstore-connect-mcp server failed to start:",
+    "tomokichi-app-store-connect-mcp server failed to start:",
     err instanceof Error ? err.message : err
   );
   process.exit(1);

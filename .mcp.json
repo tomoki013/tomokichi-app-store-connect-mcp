@@ -1,8 +1,8 @@
 {
   "mcpServers": {
-    "appstore-connect-mcp": {
+    "tomokichi-app-store-connect-mcp": {
       "command": "/opt/homebrew/bin/mise",
-      "args": ["-C", "/Users/tomokichi/dev/projects/appstore-connect-mcp", "run", "dev"]
+      "args": ["-C", "/Users/tomokichi/dev/mcp/tomokichi-app-store-connect-mcp", "run", "dev"]
     }
   }
 }

@@ -1,0 +1,23 @@
+# Regional differences — asked on every submission (not just new apps),
+# since it can change release to release. Seeded from the Colorvia
+# Guideline 2.1 incident, but kept as its own layer per the review-knowledge
+# directory design so it isn't buried inside new-app.yaml.
+rules:
+  - id: review.regional.differences
+    title: Regional differences documented
+    category: review-information
+    guideline: "2.1"
+    severity: warning
+    verification:
+      type: user_confirmation
+      question: >
+        Does this app behave differently by region/territory (features,
+        content, pricing), or is the same functionality offered everywhere?
+        State which, so the reviewer isn't confused if they test from a
+        different region than you did.
+    source:
+      type: rejection_incident
+      incident_ids:
+        - 2026-08-14-colorvia-guideline-2.1
+        - 2026-08-14-yohaku-guideline-2.1
+        - 2026-08-14-tripory-guideline-2.1

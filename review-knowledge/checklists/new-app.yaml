@@ -1,0 +1,128 @@
+# New app (first submission) checklist.
+#
+# Seeded from Colorvia's 2026-08-14 Guideline 2.1 "Information Needed"
+# response — see review-knowledge/incidents/2026-08-14-colorvia-guideline-2.1.yaml
+# and review-knowledge/guidelines/2.1.yaml. `applies_when.new_app_submission`
+# is auto-detected (true when the app has never had a version reach
+# READY_FOR_SALE / PENDING_DEVELOPER_RELEASE) — it is never asked as a
+# question.
+rules:
+  - id: review.new-app.physical-device-recording
+    title: Physical device screen recording
+    category: review-readiness
+    guideline: "2.1"
+    severity: warning
+    applies_when: { new_app_submission: true }
+    verification:
+      type: user_confirmation
+      question: >
+        Have you prepared a screen recording captured on a physical device
+        running the latest supported OS, starting from app launch and
+        demonstrating the typical user flow and core features (including
+        account registration/login/deletion, purchase/subscription, UGC
+        posting/report/block, and any permission prompts — location,
+        contacts, camera, photos, ATT — if applicable)?
+    source:
+      type: rejection_incident
+      incident_ids:
+        - 2026-08-14-colorvia-guideline-2.1
+        - 2026-08-14-yohaku-guideline-2.1
+        - 2026-08-14-tripory-guideline-2.1
+
+  - id: review.new-app.tested-devices
+    title: Tested device models and OS versions
+    category: review-readiness
+    guideline: "2.1"
+    severity: warning
+    applies_when: { new_app_submission: true }
+    verification:
+      type: user_confirmation
+      question: >
+        Which physical device model(s) and OS version(s) did you test on
+        (e.g. "iPhone 17 — iOS 26.x")?
+    source:
+      type: rejection_incident
+      incident_ids:
+        - 2026-08-14-colorvia-guideline-2.1
+        - 2026-08-14-yohaku-guideline-2.1
+        - 2026-08-14-tripory-guideline-2.1
+
+  - id: review.new-app.review-description
+    title: App description for review (functions / audience / problem / value)
+    category: review-information
+    guideline: "2.1"
+    severity: warning
+    applies_when: { new_app_submission: true }
+    verification:
+      type: user_confirmation
+      question: >
+        Do the Review Notes explain what the app does, who it's for, what
+        problem it solves, and what value it provides? If not, add that
+        before submitting.
+    source:
+      type: rejection_incident
+      incident_ids:
+        - 2026-08-14-colorvia-guideline-2.1
+        - 2026-08-14-yohaku-guideline-2.1
+        - 2026-08-14-tripory-guideline-2.1
+
+  - id: review.new-app.main-feature-access
+    title: Main feature access instructions
+    category: review-information
+    guideline: "2.1"
+    severity: warning
+    applies_when: { new_app_submission: true }
+    verification:
+      type: user_confirmation
+      question: >
+        Do the Review Notes explain how to reach the main feature after
+        launch (login or not, demo account / sample files / special setup
+        if any)? If no account is required, is that stated explicitly (e.g.
+        "No account or login is required.")?
+    source:
+      type: rejection_incident
+      incident_ids:
+        - 2026-08-14-colorvia-guideline-2.1
+        - 2026-08-14-yohaku-guideline-2.1
+        - 2026-08-14-tripory-guideline-2.1
+
+  - id: review.new-app.external-services
+    title: External services used by core functionality
+    category: review-information
+    guideline: "2.1"
+    severity: warning
+    applies_when: { new_app_submission: true }
+    verification:
+      type: user_confirmation
+      question: >
+        List every external service/platform the app's core functionality
+        depends on (e.g. Firebase, Supabase, Cloudflare, MapKit, Google
+        Maps, AdMob, an auth provider, a payment provider, an AI API, or any
+        other third-party API).
+    source:
+      type: rejection_incident
+      incident_ids:
+        - 2026-08-14-colorvia-guideline-2.1
+        - 2026-08-14-yohaku-guideline-2.1
+        - 2026-08-14-tripory-guideline-2.1
+
+  - id: review.new-app.regulated-industry
+    title: Regulated industry / third-party rights documentation
+    category: review-information
+    guideline: "2.1"
+    severity: warning
+    applies_when: { new_app_submission: true, regulated_industry: true }
+    verification:
+      type: user_confirmation
+      question: >
+        This app was flagged as touching a regulated industry or
+        third-party/licensed content (medical, finance, gambling,
+        cryptocurrency, government, licensed/copyrighted content, etc.). Do
+        you have the required proof/documentation ready to attach to the
+        review notes?
+    source:
+      type: rejection_incident
+      incident_ids:
+        - 2026-08-14-colorvia-guideline-2.1
+        - 2026-08-14-yohaku-guideline-2.1
+        - 2026-08-14-tripory-guideline-2.1

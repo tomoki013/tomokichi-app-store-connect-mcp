@@ -8,3 +8,7 @@ credentials.*
 secrets.*
 .DS_Store
 CLAUDE.local.md
+
+# Real App Review incidents stay local (repo is public)
+review-knowledge/incidents/*
+!review-knowledge/incidents/.gitkeep

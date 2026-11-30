@@ -1,0 +1,43 @@
+# Applies only when the app has auto-renewable subscriptions. `has_subscription`
+# is auto-detected via asc_subscription_groups_list (true when at least one
+# subscription group exists) — not asked as a question.
+rules:
+  - id: review.subscription.terms-and-privacy
+    title: Subscription terms of use and privacy policy linked
+    category: subscriptions
+    guideline: "3.1.2"
+    severity: required
+    applies_when: { has_subscription: true }
+    verification:
+      type: user_confirmation
+      question: >
+        Is a link to the Terms of Use (EULA) and Privacy Policy shown to
+        the user before they subscribe, alongside title, length, and price
+        per Guideline 3.1.2?
+    source: { type: apple_documentation }
+
+  - id: review.subscription.restore-manage
+    title: Restore and manage-subscription flow tested
+    category: subscriptions
+    guideline: "3.1.2"
+    severity: required
+    applies_when: { has_subscription: true }
+    verification:
+      type: user_confirmation
+      question: >
+        Have you tested "Restore Purchases" and confirmed the app links to
+        (or explains how to reach) subscription management in Settings?
+    source: { type: apple_documentation }
+
+  - id: review.subscription.sandbox-tested
+    title: Sandbox tested
+    category: subscriptions
+    guideline: "3.1.2"
+    severity: warning
+    applies_when: { has_subscription: true }
+    verification:
+      type: user_confirmation
+      question: >
+        Have the subscribe/restore flows been tested against a Sandbox
+        Apple ID (not production)?
+    source: { type: apple_documentation }

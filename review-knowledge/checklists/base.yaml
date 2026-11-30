@@ -1,0 +1,149 @@
+# Base checklist — applies to every submission.
+#
+# These rules do not re-implement their own checks. Each one delegates
+# ("verification.type: api_delegate") to the corresponding check already
+# computed by asc_release_preflight (src/tools/releasePreflight/service.ts),
+# which is the single source of truth for anything App Store Connect's
+# public API can answer. This file exists so the knowledge-based preflight
+# has one complete, uniform check list to report against — not to duplicate
+# that logic.
+rules:
+  - id: base.build
+    title: Build exists and is attached
+    category: base
+    severity: required
+    verification: { type: api_delegate, api_check: buildSelected }
+    source: { type: apple_documentation }
+
+  - id: base.build-processing
+    title: Build finished processing
+    category: base
+    severity: required
+    verification: { type: api_delegate, api_check: buildProcessing }
+    source: { type: apple_documentation }
+
+  - id: base.version-format
+    title: Version number format (Major.Minor.Patch)
+    category: base
+    severity: required
+    verification: { type: api_delegate, api_check: versionFormat }
+    source: { type: tomokichi_policy }
+
+  - id: base.version-consistency
+    title: Build marketing version matches App Store version
+    category: base
+    severity: required
+    verification: { type: api_delegate, api_check: versionConsistency }
+    source: { type: apple_documentation }
+
+  - id: base.app-name
+    title: App name set
+    category: base
+    severity: required
+    verification: { type: api_delegate, api_check: appName }
+    source: { type: apple_documentation }
+
+  - id: base.subtitle
+    title: Subtitle set
+    category: base
+    severity: warning
+    verification: { type: api_delegate, api_check: subtitle }
+    source: { type: apple_documentation }
+
+  - id: base.privacy-policy-url
+    title: Privacy Policy URL set
+    category: base
+    severity: required
+    verification: { type: api_delegate, api_check: privacyPolicyUrl }
+    source: { type: apple_documentation }
+
+  - id: base.description
+    title: App description set
+    category: base
+    severity: required
+    verification: { type: api_delegate, api_check: description }
+    source: { type: apple_documentation }
+
+  - id: base.keywords
+    title: Keywords set
+    category: base
+    severity: warning
+    verification: { type: api_delegate, api_check: keywords }
+    source: { type: apple_documentation }
+
+  - id: base.support-url
+    title: Support URL set
+    category: base
+    severity: required
+    verification: { type: api_delegate, api_check: supportUrl }
+    source: { type: apple_documentation }
+
+  - id: base.screenshots
+    title: Screenshots uploaded
+    category: base
+    severity: required
+    verification: { type: api_delegate, api_check: screenshots }
+    source: { type: apple_documentation }
+
+  - id: base.review-contact
+    title: Review contact complete
+    category: base
+    severity: required
+    verification: { type: api_delegate, api_check: reviewContact }
+    source: { type: apple_documentation }
+
+  - id: base.demo-account
+    title: Demo account configured (if required)
+    category: base
+    severity: required
+    verification: { type: api_delegate, api_check: demoAccount }
+    source: { type: apple_documentation }
+
+  - id: base.age-rating
+    title: Age rating reachable
+    category: base
+    severity: required
+    verification: { type: api_delegate, api_check: ageRating }
+    source: { type: apple_documentation }
+
+  - id: base.pricing
+    title: Pricing configured
+    category: base
+    severity: warning
+    verification: { type: api_delegate, api_check: pricing }
+    source: { type: apple_documentation }
+
+  - id: base.availability
+    title: Availability configured
+    category: base
+    severity: warning
+    verification: { type: api_delegate, api_check: availability }
+    source: { type: apple_documentation }
+
+  - id: base.content-rights
+    title: Content rights declaration set
+    category: base
+    severity: warning
+    verification: { type: api_delegate, api_check: contentRights }
+    source: { type: apple_documentation }
+
+  - id: base.export-compliance
+    title: Export compliance set
+    category: base
+    severity: required
+    verification: { type: api_delegate, api_check: exportCompliance }
+    source: { type: apple_documentation }
+
+  - id: base.app-privacy-questionnaire
+    title: App Privacy (data-usage) questionnaire answered
+    category: base
+    severity: required
+    verification: { type: api_delegate, api_check: privacyQuestionnaire }
+    source: { type: apple_documentation }
+
+  - id: base.submission-state
+    title: Not already submitted/in-review
+    category: base
+    severity: warning
+    verification: { type: api_delegate, api_check: submissionState }
+    source: { type: apple_documentation }

@@ -1,0 +1,75 @@
+# Applies only when the app has In-App Purchases. `has_iap` is
+# auto-detected via asc_iap_list (true when the app has at least one IAP
+# product) — not asked as a question.
+rules:
+  - id: review.iap.purchase-description
+    title: What can be bought, and how to reach the purchase location
+    category: purchases
+    guideline: "2.1"
+    severity: warning
+    applies_when: { has_iap: true }
+    verification:
+      type: user_confirmation
+      question: >
+        Do the Review Notes explain what the user can buy with In-App
+        Purchase and how to navigate to the purchase location(s) in the
+        app?
+    source:
+      type: rejection_incident
+      incident_ids:
+        - 2026-08-14-colorvia-guideline-2.1
+        - 2026-08-14-yohaku-guideline-2.1
+        - 2026-08-14-tripory-guideline-2.1
+
+  - id: review.iap.pricing-localization
+    title: IAP pricing and localization complete
+    category: purchases
+    guideline: "3.1.1"
+    severity: warning
+    applies_when: { has_iap: true }
+    verification:
+      type: user_confirmation
+      question: >
+        Does every In-App Purchase product have a price set and localized
+        display name/description for every locale you ship?
+    source: { type: apple_documentation }
+
+  - id: review.iap.review-screenshot
+    title: IAP review screenshot uploaded
+    category: purchases
+    guideline: "3.1.1"
+    severity: warning
+    applies_when: { has_iap: true }
+    verification:
+      type: user_confirmation
+      question: >
+        Has a review screenshot been uploaded for each IAP product (via
+        asc_iap_review_screenshot_upload), showing where it appears in the
+        app?
+    source: { type: apple_documentation }
+
+  - id: review.iap.purchase-restore-flow
+    title: Purchase and restore flow tested
+    category: purchases
+    guideline: "3.1.1"
+    severity: warning
+    applies_when: { has_iap: true }
+    verification:
+      type: user_confirmation
+      question: >
+        Have you tested the full purchase flow and the "Restore Purchases"
+        flow end to end?
+    source: { type: apple_documentation }
+
+  - id: review.iap.sandbox-tested
+    title: Sandbox tested
+    category: purchases
+    guideline: "3.1.1"
+    severity: warning
+    applies_when: { has_iap: true }
+    verification:
+      type: user_confirmation
+      question: >
+        Have the purchase and restore flows been tested against a Sandbox
+        Apple ID (not production)?
+    source: { type: apple_documentation }

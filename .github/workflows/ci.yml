@@ -17,8 +17,9 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: '26.15.1'
           cache: pnpm
+      - run: node -p "'Node ' + process.version + ' / V8 ' + process.versions.v8"
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile

@@ -304,18 +304,19 @@ export function registerSubscriptionTools(server: McpServer): void {
     {
       title: "[Write] Set a subscription's price in one territory",
       description:
-        "Write. Sets a subscription's price to the price point matching customerPrice in one territory. Unlike app/IAP pricing, Apple does NOT auto-equalize subscription prices across territories — call this once per territory that needs a price. customerPrice must exactly match one of Apple's fixed price tiers — use asc_subscription_price_points_list to find valid values first.",
+        "Write. Sets a subscription's price to the price point matching customerPrice in one territory. Unlike app/IAP pricing, Apple does NOT auto-equalize subscription prices across territories — call this once per territory that needs a price. customerPrice must exactly match one of Apple's fixed price tiers — use asc_subscription_price_points_list to find valid values first. Supports dryRun to preview without writing.",
       inputSchema: {
         appId: z.string().describe("Bundle id, app name, or App Store Connect app id"),
         groupId: z.string().describe("Subscription group id or reference name"),
         subscriptionId: z.string().describe("Subscription id or product id"),
         customerPrice: z.string().describe('Target customer-facing price in the given territory, e.g. "4.99"'),
         territory: z.string().default("USA").describe("Territory code to set the price in"),
+        dryRun: z.boolean().default(false).describe("If true, preview the change without writing it"),
       },
     },
-    async ({ appId, groupId, subscriptionId, customerPrice, territory }) => {
+    async ({ appId, groupId, subscriptionId, customerPrice, territory, dryRun }) => {
       try {
-        return toolJson(await ascSubscriptionPriceUpdate(appId, groupId, subscriptionId, customerPrice, territory));
+        return toolJson(await ascSubscriptionPriceUpdate(appId, groupId, subscriptionId, customerPrice, territory, dryRun));
       } catch (err) {
         return toolError(err);
       }

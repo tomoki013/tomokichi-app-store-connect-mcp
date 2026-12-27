@@ -158,9 +158,9 @@ export interface ReviewSubmissionCancelResult {
  * documented inverse of the `submitted: true` transition used by
  * asc_submit_for_review (ReviewSubmissionUpdateRequest.Data.Attributes has a
  * `canceled` boolean alongside `submitted`). Unlike submitting, canceling a
- * submission is fully reversible (the app can simply be re-submitted), so
- * this does not require the interactive confirmation dialog that
- * asc_submit_for_review does.
+ * submission can be undone by re-submitting,
+ * but it gives up the place in Apple's queue, so the tool asks for
+ * confirmation (src/security/guard.ts).
  */
 export async function ascReviewSubmissionCancel(appIdentifier: string): Promise<ReviewSubmissionCancelResult> {
   const app = await resolveApp(appIdentifier);

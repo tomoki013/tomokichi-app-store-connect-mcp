@@ -66,6 +66,11 @@ itself exposed as an MCP tool.
   such in the tool title and description. `asc_submit_for_review` specifically requires an
   explicit interactive macOS confirmation dialog (`src/security/confirm.ts`) before it does
   anything — an agent calling the tool can never cause a submission by itself.
+- Writes that reach customers, testers, money or App Review, or that delete something, also ask in a
+  macOS dialog on every call. The list is `CONFIRMED_TOOLS` in `src/security/guard.ts`; add a new
+  tool of that kind there. With `dryRun` support the dialog shows the preview. `dryRun: true` never asks.
+- Annotations (`readOnlyHint`, `destructiveHint`) are set for every tool in the same file, from the
+  title prefix and `ADDITIVE_TOOLS`.
 - Tool titles are prefixed `[Read]`, `[Write]`, or `[Destructive/Release]` so an agent (or a human
   skimming `claude mcp list`) can tell risk level at a glance without reading the full description.
 - `asc_build_upload` and `asc_screenshot_upload` (`src/tools/uploads/`, `src/tools/screenshots/`)

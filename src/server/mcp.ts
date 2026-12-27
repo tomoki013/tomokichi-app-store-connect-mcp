@@ -1,4 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { guardTools } from "../security/guard.js";
+import { confirmDestructiveAction } from "../security/confirm.js";
 import { registerAppTools } from "../tools/apps/index.js";
 import { registerBuildTools } from "../tools/builds/index.js";
 import { registerUploadTools } from "../tools/uploads/index.js";
@@ -26,11 +28,15 @@ import { registerReviewIncidentTools } from "../tools/reviewIncidents/index.js";
  * archive, project editing) are out of scope by design — use Apple's
  * official Xcode MCP (`xcrun mcpbridge`) for those. See CLAUDE.md.
  */
-export function createServer(): McpServer {
+export function createServer(
+  /** Injectable for tests only. */
+  confirmFn: typeof confirmDestructiveAction = confirmDestructiveAction
+): McpServer {
   const server = new McpServer({
     name: "tomokichi-app-store-connect-mcp",
-    version: "0.3.0",
+    version: "0.4.0",
   });
+  guardTools(server, confirmFn);
 
   registerAppTools(server);
   registerBuildTools(server);

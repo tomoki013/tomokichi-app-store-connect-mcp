@@ -424,6 +424,16 @@ asc_submit_for_review → preflight re-checked → macOS confirmation dialog →
 See [CLAUDE.md](CLAUDE.md) for the full orchestration rules (what never to skip, e.g. never
 submitting with failing tests or a still-processing build).
 
+### Confirmation dialogs
+
+These tools ask in a macOS dialog before every write, and change nothing if it is cancelled or left
+unanswered for two minutes: `asc_pricing_set_free`, `asc_iap_price_update`,
+`asc_subscription_price_update`, `asc_availability_update`, `asc_release_sync`,
+`asc_review_submission_cancel`, `asc_screenshot_delete`, `asc_screenshot_set_replace`,
+`asc_beta_group_add_build`, `asc_beta_tester_add`, `asc_beta_tester_remove`, and `asc_version_update`
+when it sets `releaseType` or `earliestReleaseDate`. Where `dryRun` is supported, the dialog shows
+the preview. They cannot run unattended.
+
 ### `dryRun`
 
 Write tools that support it accept `dryRun: true` and return the change as a before/after diff
@@ -477,7 +487,8 @@ src/
 │   ├── globalDefaultsLoader.ts   # loads the optional user-level defaults file
 │   └── mergeDefaults.ts           # layers app SSOT config over global defaults (app always wins)
 ├── ci/buildProvider.ts     # BuildProvider interface only — no implementation (see CLAUDE.md)
-├── security/confirm.ts     # osascript confirmation dialog (submit-for-review)
+├── security/confirm.ts     # osascript confirmation dialog
+├── security/guard.ts       # which tools ask first, and every tool's annotations
 └── utils/
     ├── resolveApp.ts, resolveVersion.ts, resolveAppInfo.ts   # id resolution + caching
     ├── mcpResult.ts                        # toolJson/toolError helpers

@@ -275,6 +275,7 @@ test("ascSubscriptionPriceUpdate posts a direct subscriptionPrices resource — 
     ],
     async () => {
       const result = await ascSubscriptionPriceUpdate("io.tmkch.test", "Premium", "io.tmkch.test.premium.monthly", "4.99", "USA");
+      assert.ok(!("dryRun" in result));
       assert.equal(result.customerPrice, "4.99");
       const b = body as {
         data: {

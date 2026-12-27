@@ -2,6 +2,7 @@ import { stat } from "node:fs/promises";
 import { basename } from "node:path";
 import { asc } from "../../asc/client.js";
 import { resolveApp } from "../../utils/resolveApp.js";
+import { buildDryRunResult, type DryRunResult } from "../../utils/dryRun.js";
 import { uploadFileChunks, md5OfFile } from "../../utils/fileUpload.js";
 import type { AppleListResponse, AppleResource } from "../../asc/types.js";
 
@@ -450,10 +451,19 @@ export async function ascSubscriptionPriceUpdate(
   groupIdentifier: string,
   subscriptionIdentifier: string,
   customerPrice: string,
-  territory = "USA"
-): Promise<SubscriptionPriceResult> {
+  territory = "USA",
+  dryRun = false
+): Promise<SubscriptionPriceResult | DryRunResult> {
   const subscription = await resolveSubscription(appIdentifier, groupIdentifier, subscriptionIdentifier);
   const pricePointId = await findSubscriptionPricePointId(subscription.id, territory, customerPrice);
+
+  if (dryRun) {
+    return buildDryRunResult(
+      "asc_subscription_price_update",
+      {},
+      { subscription: subscription.name, productId: subscription.productId, territory, customerPrice }
+    );
+  }
 
   await asc.post("/v1/subscriptionPrices", {
     data: {

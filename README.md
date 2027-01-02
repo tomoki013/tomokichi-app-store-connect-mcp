@@ -215,7 +215,7 @@ at a glance (see `CLAUDE.md` for the philosophy behind this).
 | `asc_subscription_review_screenshot_get` | Read | Get a subscription's App Review-only screenshot |
 | `asc_subscription_review_screenshot_upload` | Write | Upload/replace a subscription's App Review-only screenshot |
 | `asc_release_sync` | Write | Sync `.appstore/` SSOT config to App Store Connect, diff-based (supports `dryRun`) |
-| `asc_release_preflight` | Read | Comprehensive App Review readiness check |
+| `asc_release_preflight` | Read | Comprehensive App Review readiness check — fails on any unanswered required age rating question |
 | `asc_app_review_preflight` | Write | Knowledge-based preflight — base checklist + new-app/accounts/IAP/subscription/UGC/permissions/regional rules, PASS/FAIL/WARN/NEEDS_USER_CONFIRMATION/N-A (see [Review Knowledge Base](#review-knowledge-base)) |
 | `asc_review_incident_record` | Write | Record a real App Review rejection/"Information Needed" response into the review knowledge base |
 | `asc_submission_status` | Read | Get App Review status for a version |
@@ -230,6 +230,24 @@ deletes apps or in-app purchases.
 - **App Privacy Nutrition Labels** (data collection / tracking responses) have no documented
   public App Store Connect API endpoint. `asc_release_preflight` always reports this check as
   `manual_required` — set it manually in App Store Connect under App Privacy.
+- **App Compliance** (the page Apple added on 2026-11-16, under the app's General section) has no
+  path or schema in Apple's OpenAPI specification (checked against 4.6.1).
+  `asc_release_preflight` always reports `appCompliance` as `manual_required`. Check the page when
+  the app meets one of these conditions
+  ([Apple's reference](https://developer.apple.com/help/app-store-connect/reference/app-information/app-and-compliance-information/)):
+  - **Regulated medical device** — available in the EU/EEA, UK or US, and either in the Health &
+    Fitness or Medical category or with "frequent" medical or treatment information in the age rating.
+  - **China mainland** — available there and needs an ICP filing, is a game, has book/magazine,
+    religious or news content, offers AI-generation or synthetic services, or has features that need
+    a Security Assessment. Existing apps must have verified declarations by 2027-01-31 to stay
+    available there.
+  - **Vietnam** — games available there need a game license.
+  - **Korea** — available there and rated KR-19 by GRAC, a Casino game rated 17+, or a
+    Games/Entertainment app with frequent simulated gambling, sexual content, alcohol/tobacco/drug or
+    realistic violence content. The GRAC number itself is an API attribute
+    (`gracRatingClassificationNumber`, returned by `asc_age_rating_get`), but whether it is needed is
+    a manual decision, and no tool here sets it.
+  - **EU Digital Services Act** — available in the EU: trader status.
 - **Paid price points** — `asc_pricing_set_free` reliably handles free apps; setting a specific
   paid price is not exposed as a tool (Apple's price-schedule API has had several documented
   behavior changes on their developer forums, and a half-correct paid-pricing tool is worse than

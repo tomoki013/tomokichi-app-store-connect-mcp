@@ -141,6 +141,13 @@ rules:
     verification: { type: api_delegate, api_check: privacyQuestionnaire }
     source: { type: apple_documentation }
 
+  - id: base.app-compliance
+    title: App Compliance page checked (medical device, China mainland, Vietnam, Korea, EU DSA)
+    category: base
+    severity: required
+    verification: { type: api_delegate, api_check: appCompliance }
+    source: { type: apple_documentation }
+
   - id: base.submission-state
     title: Not already submitted/in-review
     category: base

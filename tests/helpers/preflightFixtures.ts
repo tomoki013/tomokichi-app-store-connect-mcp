@@ -1,11 +1,28 @@
 import type { RouteHandler } from "./mockAsc.js";
+import { AGE_RATING_BOOLEAN_FIELDS, AGE_RATING_CONTENT_FIELDS } from "../../src/tools/ageRating/service.js";
+
+/** Every required question answered; optional attributes null, as Apple returns them. */
+export const ANSWERED_AGE_RATING: Record<string, unknown> = {
+  ...Object.fromEntries(AGE_RATING_CONTENT_FIELDS.map((name) => [name, "NONE"])),
+  ...Object.fromEntries(AGE_RATING_BOOLEAN_FIELDS.map((name) => [name, false])),
+  kidsAgeBand: null,
+  ageRatingOverrideV2: null,
+  koreaAgeRatingOverride: null,
+  gracRatingClassificationNumber: null,
+  developerAgeRatingInfoUrl: null,
+};
 
 export const APP = { id: "111", attributes: { name: "TestApp", bundleId: "io.tmkch.test", sku: "sku", primaryLocale: "en-US" } };
 export const VERSION = { id: "v1", attributes: { versionString: "1.0.0", platform: "IOS", appStoreState: "PREPARE_FOR_SUBMISSION", createdDate: "2026-01-01" } };
 
 /** Full "everything ready" mock endpoint set for asc_release_preflight / asc_submit_for_review tests. */
 export function buildHappyPathHandlers(
-  options: { description?: string; hasScreenshots?: boolean; buildMarketingVersion?: string } = {}
+  options: {
+    description?: string;
+    hasScreenshots?: boolean;
+    buildMarketingVersion?: string;
+    ageRating?: Record<string, unknown>;
+  } = {}
 ): RouteHandler[] {
   const description = options.description ?? "A great app.";
   const hasScreenshots = options.hasScreenshots ?? true;
@@ -81,7 +98,7 @@ export function buildHappyPathHandlers(
     (url) => (url.includes("/appStoreReviewDetails/rd1") ? { status: 200, body: { data: reviewDetail() } } : undefined),
     (url) =>
       url.includes("/appInfos/info1/ageRatingDeclaration")
-        ? { status: 200, body: { data: { id: "age1", attributes: { userGeneratedContent: false } } } }
+        ? { status: 200, body: { data: { id: "age1", attributes: { ...ANSWERED_AGE_RATING, ...options.ageRating } } } }
         : undefined,
     (url) => (url.includes("/relationships/appPriceSchedule") ? { status: 200, body: { data: null } } : undefined),
     (url) => (url.includes("/relationships/appAvailabilityV2") ? { status: 200, body: { data: null } } : undefined),

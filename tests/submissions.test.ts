@@ -88,3 +88,14 @@ test("ascSubmitForReview submits via the ReviewSubmission API once preflight pas
     }
   );
 });
+
+test("ascSubmitForReview refuses to submit when a required age rating question is unanswered", async () => {
+  clearAppCache();
+  await withMockedAsc(buildHappyPathHandlers({ ageRating: { datingAndRelationships: null } }), async () => {
+    const result = await ascSubmitForReview("io.tmkch.test", "1.0.0", async () => {
+      throw new Error("must not ask for confirmation");
+    });
+    assert.equal(result.submitted, false);
+    assert.match(result.reason ?? "", /Preflight failed \(ageRating\)/);
+  });
+});

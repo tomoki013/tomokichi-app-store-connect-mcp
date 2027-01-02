@@ -11,6 +11,27 @@ export const APP_PRIVACY_NUTRITION_LABELS = {
 } as const;
 
 /**
+ * The App Compliance page (Apps > app > General > App Compliance, added
+ * 2026-11-16). Checked against Apple's OpenAPI specification 4.6.1: no path
+ * or schema covers it. The one related attribute is
+ * ageRatingDeclarations.gracRatingClassificationNumber (Korea), which cannot
+ * say whether the number is needed. Conditions are from Apple's App Store
+ * Connect Help: reference/app-information/app-and-compliance-information,
+ * and manage-compliance-information/*.
+ */
+export const APP_COMPLIANCE = {
+  manualRequired: true,
+  reason: [
+    "The App Compliance page has no public App Store Connect API. Check it manually in App Store Connect (app > General > App Compliance) for each case that applies:",
+    "Regulated medical device: available in the EU/EEA, UK or US, and either in the Health & Fitness or Medical category or with medicalOrTreatmentInformation FREQUENT.",
+    "China mainland: available there and needs an ICP filing, is a game, has book/magazine, religious or news content, offers AI-generation or synthetic services, or has features needing a Security Assessment (e.g. end-to-end encrypted messaging). Existing apps must be verified by 2027-01-31 to stay available there.",
+    "Vietnam: a game available there (game license).",
+    "Korea: available there and rated KR-19 by GRAC, a Casino game rated 17+, or a Games/Entertainment app with frequent simulated gambling, sexual content, alcohol/tobacco/drug or realistic violence content (GRAC number).",
+    "EU Digital Services Act: available in the EU (trader status).",
+  ].join(" "),
+} as const;
+
+/**
  * Verified against the App Store Connect API's public schema: neither
  * ReviewSubmissionItem nor AppStoreVersion exposes a relationship to
  * inAppPurchases/subscriptions (ReviewSubmissionItem's create relationships

@@ -15,6 +15,7 @@ const sourceSchema = z.object({
 const verificationSchema = z.object({
   type: z.enum(["user_confirmation", "api_delegate"]),
   api_check: z.string().optional(),
+  answerable: z.boolean().optional(),
   question: z.string().optional(),
 });
 
@@ -44,6 +45,7 @@ function toRule(raw: z.infer<typeof ruleSchema>): Rule {
     verification: {
       type: raw.verification.type,
       ...(raw.verification.api_check !== undefined && { apiCheck: raw.verification.api_check }),
+      ...(raw.verification.answerable !== undefined && { answerable: raw.verification.answerable }),
       ...(raw.verification.question !== undefined && { question: raw.verification.question }),
     },
     source: {

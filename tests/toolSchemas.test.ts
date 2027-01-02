@@ -105,6 +105,13 @@ test("asc_age_rating_update accepts sharedLocation and datingAndRelationships as
   assert.equal(schema.safeParse({ appId: "a", sharedLocation: "NONE" }).success, false);
 });
 
+test("asc_age_rating_update accepts every Korea override value in Apple's specification", () => {
+  const schema = schemaFor(captureTools(registerAgeRatingTools), "asc_age_rating_update");
+  for (const koreaAgeRatingOverride of ["NONE", "ALL", "TWELVE_PLUS", "FIFTEEN_PLUS", "NINETEEN_PLUS"]) {
+    assert.equal(schema.safeParse({ appId: "a", koreaAgeRatingOverride }).success, true);
+  }
+});
+
 test("asc_availability_update requires at least one territory", () => {
   const schema = schemaFor(captureTools(registerAvailabilityTools), "asc_availability_update");
   assert.equal(schema.safeParse({ appId: "a", territories: [] }).success, false);

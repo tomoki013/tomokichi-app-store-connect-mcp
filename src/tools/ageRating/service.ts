@@ -67,7 +67,7 @@ export const AGE_RATING_OVERRIDE_V2_VALUES = [
   "EIGHTEEN_PLUS",
   "UNRATED",
 ] as const;
-export const KOREA_AGE_RATING_OVERRIDE_VALUES = ["NONE", "FIFTEEN_PLUS", "NINETEEN_PLUS"] as const;
+export const KOREA_AGE_RATING_OVERRIDE_VALUES = ["NONE", "ALL", "TWELVE_PLUS", "FIFTEEN_PLUS", "NINETEEN_PLUS"] as const;
 
 type ContentFieldName = (typeof AGE_RATING_CONTENT_FIELDS)[number];
 type BooleanFieldName = (typeof AGE_RATING_BOOLEAN_FIELDS)[number];

@@ -15,6 +15,12 @@ export interface RuleVerification {
   type: RuleVerificationType;
   /** Required when type is "api_delegate" — the check `name` in PreflightResult.checks to delegate to. */
   apiCheck?: string;
+  /**
+   * api_delegate only: a manual_required result can be resolved by a recorded
+   * answer. Set it only where no API exists, so a human check is the only
+   * possible evidence. Never resolves a fail or warning.
+   */
+  answerable?: boolean;
   /** Required when type is "user_confirmation" — the question to surface to the user. */
   question?: string;
 }

@@ -297,7 +297,10 @@ no `NEEDS_USER_CONFIRMATION` checks left.
 
 Answers to `NEEDS_USER_CONFIRMATION` questions are passed via the `answers` input (keyed by check
 id) and persisted to `~/.config/appstore-connect-mcp/review-answers/` — once answered for a given
-app+version, the same question isn't asked again on a later call.
+app+version, the same question isn't asked again on a later call. The two delegated checks with no
+public API, `base.app-privacy-questionnaire` and `base.app-compliance`, are resolved the same way
+(`answerable: true` in `base.yaml`) once a human has checked the page. An answer never overrides a
+`FAIL` or `WARN`, and `asc_release_preflight` still reports both as `manual_required`.
 
 The `new-app.yaml` and `regional.yaml` checklists were seeded from a real incident: Colorvia's
 first submission got a Guideline 2.1 "Information Needed" response asking for a physical-device

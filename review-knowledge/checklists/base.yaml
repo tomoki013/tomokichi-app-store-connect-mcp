@@ -138,14 +138,14 @@ rules:
     title: App Privacy (data-usage) questionnaire answered
     category: base
     severity: required
-    verification: { type: api_delegate, api_check: privacyQuestionnaire }
+    verification: { type: api_delegate, api_check: privacyQuestionnaire, answerable: true }
     source: { type: apple_documentation }
 
   - id: base.app-compliance
     title: App Compliance page checked (medical device, China mainland, Vietnam, Korea, EU DSA)
     category: base
     severity: required
-    verification: { type: api_delegate, api_check: appCompliance }
+    verification: { type: api_delegate, api_check: appCompliance, answerable: true }
     source: { type: apple_documentation }
 
   - id: base.submission-state

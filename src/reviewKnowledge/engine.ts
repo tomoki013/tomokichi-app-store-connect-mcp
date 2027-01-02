@@ -33,6 +33,8 @@ export function evaluateRule(
     return { ...base, status: "N/A" };
   }
 
+  const answer = answers[rule.id]?.trim();
+
   if (rule.verification.type === "api_delegate") {
     const delegated = rule.verification.apiCheck ? apiChecks.get(rule.verification.apiCheck) : undefined;
     if (!delegated) {
@@ -42,6 +44,9 @@ export function evaluateRule(
         message: `No matching asc_release_preflight check found for "${rule.verification.apiCheck ?? "(unset)"}".`,
       };
     }
+    if (delegated.status === "manual_required" && rule.verification.answerable && answer) {
+      return { ...base, status: "PASS", message: answer };
+    }
     return {
       ...base,
       status: API_STATUS_MAP[delegated.status],
@@ -50,7 +55,6 @@ export function evaluateRule(
   }
 
   // user_confirmation
-  const answer = answers[rule.id]?.trim();
   if (answer) {
     return { ...base, status: "PASS", message: answer };
   }

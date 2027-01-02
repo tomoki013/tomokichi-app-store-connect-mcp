@@ -65,6 +65,20 @@ test("api_delegate maps each PreflightStatus to the unified vocabulary", () => {
   }
 });
 
+test("an answer resolves manual_required only on an answerable api_delegate rule, and never a fail or warning", () => {
+  const cases: Array<[PreflightCheck["status"], boolean, string]> = [
+    ["manual_required", true, "PASS"],
+    ["manual_required", false, "NEEDS_USER_CONFIRMATION"],
+    ["fail", true, "FAIL"],
+    ["warning", true, "WARN"],
+  ];
+  for (const [apiStatus, answerable, expected] of cases) {
+    const rule = makeRule({ verification: { type: "api_delegate", apiCheck: "x", answerable } });
+    const apiChecks = new Map<string, PreflightCheck>([["x", { name: "x", status: apiStatus }]]);
+    assert.equal(evaluateRule(rule, {}, { "test.rule": "Checked." }, apiChecks).status, expected);
+  }
+});
+
 test("api_delegate with no matching check falls back to NEEDS_USER_CONFIRMATION", () => {
   const rule = makeRule({ verification: { type: "api_delegate", apiCheck: "missingCheck" } });
   const result = evaluateRule(rule, {}, {}, new Map());

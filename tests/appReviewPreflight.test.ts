@@ -123,3 +123,15 @@ test("asc_app_review_preflight: unanswered age rating is FAIL and App Compliance
     });
   });
 });
+
+test("asc_app_review_preflight: App Privacy and App Compliance can be confirmed through answers", async () => {
+  clearAppCache();
+  await withTempAnswerStore(async () => {
+    await withMockedAsc([...buildHappyPathHandlers(), ...buildAppContextHandlers()], async () => {
+      const ids = ["base.app-privacy-questionnaire", "base.app-compliance"];
+      const answers = Object.fromEntries(ids.map((id) => [id, "Checked in App Store Connect."]));
+      const result = await ascAppReviewPreflight("io.tmkch.test", "1.0.0", { answers });
+      for (const id of ids) assert.equal(result.checks.find((c) => c.id === id)?.status, "PASS");
+    });
+  });
+});

@@ -107,3 +107,19 @@ test("asc_app_review_preflight: a base FAIL (e.g. missing description) still blo
     });
   });
 });
+
+test("asc_app_review_preflight: unanswered age rating is FAIL and App Compliance needs confirmation", async () => {
+  clearAppCache();
+  await withTempAnswerStore(async () => {
+    const handlers = [...buildHappyPathHandlers({ ageRating: { sharedLocation: null } }), ...buildAppContextHandlers()];
+    await withMockedAsc(handlers, async () => {
+      const result = await ascAppReviewPreflight("io.tmkch.test", "1.0.0");
+      const ageRating = result.checks.find((c) => c.id === "base.age-rating");
+      assert.equal(ageRating?.status, "FAIL");
+      assert.match(ageRating?.message ?? "", /sharedLocation/);
+      const compliance = result.checks.find((c) => c.id === "base.app-compliance");
+      assert.equal(compliance?.status, "NEEDS_USER_CONFIRMATION");
+      assert.match(compliance?.message ?? "", /App Compliance/);
+    });
+  });
+});

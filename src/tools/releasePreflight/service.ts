@@ -5,12 +5,12 @@ import { ascAppInfoLocalizationGet } from "../appInfo/service.js";
 import { ascMetadataGet } from "../metadata/service.js";
 import { ascScreenshotSetsList } from "../screenshots/service.js";
 import { ascReviewGet } from "../review/service.js";
-import { ascAgeRatingGet } from "../ageRating/service.js";
+import { ascAgeRatingGet, findUnansweredAgeRatingFields } from "../ageRating/service.js";
 import { ascPricingGet } from "../pricing/service.js";
 import { ascAvailabilityGet } from "../availability/service.js";
 import { ascContentRightsGet } from "../contentRights/service.js";
 import { ascSubmissionStatus } from "../submissions/service.js";
-import { APP_PRIVACY_NUTRITION_LABELS } from "../../asc/unsupportedByPublicApi.js";
+import { APP_COMPLIANCE, APP_PRIVACY_NUTRITION_LABELS } from "../../asc/unsupportedByPublicApi.js";
 import { isValidVersion } from "../../utils/version.js";
 
 export type PreflightStatus = "pass" | "fail" | "warning" | "manual_required";
@@ -223,12 +223,15 @@ export async function ascReleasePreflight(
 
   checks.push(
     await check("ageRating", async () => {
-      await ascAgeRatingGet(appIdentifier);
-      return {
-        name: "ageRating",
-        status: "pass",
-        message: "Reachable via the API — this does not verify every questionnaire field has been answered.",
-      };
+      const unanswered = findUnansweredAgeRatingFields(await ascAgeRatingGet(appIdentifier));
+      if (unanswered.length > 0) {
+        return {
+          name: "ageRating",
+          status: "fail",
+          message: `Unanswered age rating questions: ${unanswered.join(", ")}. Decide each answer, then set it with asc_age_rating_update.`,
+        };
+      }
+      return { name: "ageRating", status: "pass" };
     })
   );
 
@@ -293,6 +296,8 @@ export async function ascReleasePreflight(
     status: "manual_required",
     message: APP_PRIVACY_NUTRITION_LABELS.reason,
   });
+
+  checks.push({ name: "appCompliance", status: "manual_required", message: APP_COMPLIANCE.reason });
 
   checks.push(
     await check("submissionState", async () => {

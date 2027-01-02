@@ -65,3 +65,34 @@ test("ascReleasePreflight fails versionConsistency (VERSION_MISMATCH) when the b
     assert.match(consistencyCheck?.message ?? "", /VERSION_MISMATCH/);
   });
 });
+
+test("ascReleasePreflight passes ageRating when only optional attributes are null", async () => {
+  clearAppCache();
+  await withMockedAsc(buildHappyPathHandlers(), async () => {
+    const result = await ascReleasePreflight("io.tmkch.test", "1.0.0");
+    assert.equal(result.checks.find((c) => c.name === "ageRating")?.status, "pass");
+  });
+});
+
+test("ascReleasePreflight fails ageRating and names the unanswered required questions", async () => {
+  clearAppCache();
+  const ageRating = { sharedLocation: null, datingAndRelationships: null, violenceRealistic: undefined };
+  await withMockedAsc(buildHappyPathHandlers({ ageRating }), async () => {
+    const result = await ascReleasePreflight("io.tmkch.test", "1.0.0");
+    const check = result.checks.find((c) => c.name === "ageRating");
+    assert.equal(check?.status, "fail");
+    assert.match(check?.message ?? "", /questions: violenceRealistic, datingAndRelationships, sharedLocation\./);
+  });
+});
+
+test("ascReleasePreflight always reports appCompliance as manual_required with its conditions", async () => {
+  clearAppCache();
+  await withMockedAsc(buildHappyPathHandlers(), async () => {
+    const result = await ascReleasePreflight("io.tmkch.test", "1.0.0");
+    const check = result.checks.find((c) => c.name === "appCompliance");
+    assert.equal(check?.status, "manual_required");
+    for (const topic of ["medical device", "China mainland", "Vietnam", "Korea", "Digital Services Act"]) {
+      assert.ok(check?.message?.includes(topic), `message should mention ${topic}`);
+    }
+  });
+});

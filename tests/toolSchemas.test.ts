@@ -97,6 +97,14 @@ test("asc_age_rating_update rejects an invalid content-level enum value", () => 
   assert.equal(good.success, true);
 });
 
+test("asc_age_rating_update accepts sharedLocation and datingAndRelationships as booleans", () => {
+  const schema = schemaFor(captureTools(registerAgeRatingTools), "asc_age_rating_update");
+  const parsed = schema.parse({ appId: "a", sharedLocation: true, datingAndRelationships: false }) as Record<string, unknown>;
+  assert.equal(parsed.sharedLocation, true);
+  assert.equal(parsed.datingAndRelationships, false);
+  assert.equal(schema.safeParse({ appId: "a", sharedLocation: "NONE" }).success, false);
+});
+
 test("asc_availability_update requires at least one territory", () => {
   const schema = schemaFor(captureTools(registerAvailabilityTools), "asc_availability_update");
   assert.equal(schema.safeParse({ appId: "a", territories: [] }).success, false);

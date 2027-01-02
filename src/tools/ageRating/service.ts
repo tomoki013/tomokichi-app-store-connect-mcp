@@ -6,7 +6,8 @@ import type { AppleResource } from "../../asc/types.js";
 
 /**
  * Age Rating Declarations (App Store Connect API 1.2+, extended through
- * 4.1). Verified field-by-field against
+ * 4.6.1, which added sharedLocation and datingAndRelationships). Verified
+ * field-by-field against Apple's OpenAPI specification and
  * developer.apple.com/documentation/appstoreconnectapi/ageratingdeclaration
  * — including that INFREQUENT_OR_MILD/FREQUENT_OR_INTENSE are deprecated in
  * favor of INFREQUENT/FREQUENT, and that ageRatingOverride is deprecated in
@@ -36,17 +37,26 @@ export const AGE_RATING_CONTENT_FIELDS = [
 
 export const AGE_RATING_BOOLEAN_FIELDS = [
   "advertising",
+  "datingAndRelationships",
   "gambling",
   "healthOrWellnessTopics",
   "lootBox",
   "messagingAndChat",
   "parentalControls",
   "ageAssurance",
+  "sharedLocation",
   "socialMedia",
   "socialMediaAgeRestricted",
   "unrestrictedWebAccess",
   "userGeneratedContent",
 ] as const;
+
+/**
+ * Every question App Store Connect requires an answer to. The remaining
+ * attributes (kidsAgeBand, the overrides, gracRatingClassificationNumber,
+ * developerAgeRatingInfoUrl) are optional or conditional and may stay null.
+ */
+export const AGE_RATING_REQUIRED_FIELDS = [...AGE_RATING_CONTENT_FIELDS, ...AGE_RATING_BOOLEAN_FIELDS] as const;
 
 export const KIDS_AGE_BAND_VALUES = ["FIVE_AND_UNDER", "SIX_TO_EIGHT", "NINE_TO_ELEVEN"] as const;
 export const AGE_RATING_OVERRIDE_V2_VALUES = [
@@ -63,8 +73,8 @@ type ContentFieldName = (typeof AGE_RATING_CONTENT_FIELDS)[number];
 type BooleanFieldName = (typeof AGE_RATING_BOOLEAN_FIELDS)[number];
 
 export interface AgeRatingDeclaration
-  extends Partial<Record<ContentFieldName, ContentLevel>>,
-    Partial<Record<BooleanFieldName, boolean>> {
+  extends Partial<Record<ContentFieldName, ContentLevel | null>>,
+    Partial<Record<BooleanFieldName, boolean | null>> {
   id: string;
   kidsAgeBand?: (typeof KIDS_AGE_BAND_VALUES)[number] | null;
   ageRatingOverrideV2?: (typeof AGE_RATING_OVERRIDE_V2_VALUES)[number];
@@ -74,6 +84,11 @@ export interface AgeRatingDeclaration
 
 function toDeclaration(resource: AppleResource<Record<string, unknown>>): AgeRatingDeclaration {
   return { id: resource.id, ...resource.attributes } as AgeRatingDeclaration;
+}
+
+/** Required questions with no answer yet. Apple returns null for these; `false` and "NONE" are answers. */
+export function findUnansweredAgeRatingFields(declaration: AgeRatingDeclaration): string[] {
+  return AGE_RATING_REQUIRED_FIELDS.filter((name) => declaration[name] == null);
 }
 
 export async function ascAgeRatingGet(appIdentifier: string): Promise<AgeRatingDeclaration> {
